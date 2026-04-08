@@ -8,7 +8,7 @@ interface UseLocalLibraryResult {
   tracks: Track[];
   importFiles: (files: FileList | null) => void;
   onFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  playTrack: (track: Track) => Promise<void>;
+  playTrackFromLibrary: (track: Track) => Promise<void>;
 }
 
 export function useLocalLibrary(): UseLocalLibraryResult {
@@ -37,14 +37,17 @@ export function useLocalLibrary(): UseLocalLibraryResult {
     [importFiles]
   );
 
-  const playTrack = useCallback(async (track: Track) => {
-    await playerOrchestrator.play(track);
-  }, []);
+  const playTrackFromLibrary = useCallback(
+    async (track: Track) => {
+      await playerOrchestrator.playFromQueue(track, tracks);
+    },
+    [tracks]
+  );
 
   return {
     tracks,
     importFiles,
     onFileInputChange,
-    playTrack,
+    playTrackFromLibrary,
   };
 }

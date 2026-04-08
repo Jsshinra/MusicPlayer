@@ -9,7 +9,11 @@ export function PlayerBar() {
   const progressMs = useAppStore((state) => state.progressMs);
   const durationMs = useAppStore((state) => state.durationMs);
   const volume = useAppStore((state) => state.volume);
+  const queue = useAppStore((state) => state.queue);
+  const currentQueueIndex = useAppStore((state) => state.currentQueueIndex);
   const hasTrack = currentTrack !== null;
+  const canGoPrevious = currentQueueIndex > 0;
+  const canGoNext = currentQueueIndex >= 0 && currentQueueIndex < queue.length - 1;
   const seekMax = durationMs > 0 ? durationMs : 1;
   const seekValue = Math.min(progressMs, seekMax);
 
@@ -37,20 +41,42 @@ export function PlayerBar() {
           )}
         </div>
 
-        <button
-          type="button"
-          className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black disabled:cursor-not-allowed disabled:opacity-50"
-          onClick={() => {
-            if (playbackState === "playing") {
-              void playerOrchestrator.pause();
-              return;
-            }
-            void playerOrchestrator.resume();
-          }}
-          disabled={!hasTrack}
-        >
-          {playbackState === "playing" ? "Pause" : "Play"}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="rounded-full border border-neutral-700 px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => {
+              void playerOrchestrator.previous();
+            }}
+            disabled={!canGoPrevious}
+          >
+            Prev
+          </button>
+          <button
+            type="button"
+            className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => {
+              if (playbackState === "playing") {
+                void playerOrchestrator.pause();
+                return;
+              }
+              void playerOrchestrator.resume();
+            }}
+            disabled={!hasTrack}
+          >
+            {playbackState === "playing" ? "Pause" : "Play"}
+          </button>
+          <button
+            type="button"
+            className="rounded-full border border-neutral-700 px-3 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={() => {
+              void playerOrchestrator.next();
+            }}
+            disabled={!canGoNext}
+          >
+            Next
+          </button>
+        </div>
 
         <div className="flex items-center gap-2">
           <span className="text-xs text-neutral-400">Vol</span>

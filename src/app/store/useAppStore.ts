@@ -6,6 +6,8 @@ interface AppState {
   playbackState: PlaybackState;
   currentTrack: Track | null;
   libraryTracks: Track[];
+  queue: Track[];
+  currentQueueIndex: number;
   progressMs: number;
   durationMs: number;
   volume: number;
@@ -15,6 +17,8 @@ interface AppState {
   setPlaybackState: (state: PlaybackState) => void;
   setCurrentTrack: (track: Track | null) => void;
   appendLibraryTracks: (tracks: Track[]) => void;
+  setQueue: (queue: Track[]) => void;
+  setCurrentQueueIndex: (index: number) => void;
   setProgressMs: (progressMs: number) => void;
   setDurationMs: (durationMs: number) => void;
   setVolume: (volume: number) => void;
@@ -26,6 +30,8 @@ export const useAppStore = create<AppState>((set) => ({
   playbackState: "idle",
   currentTrack: null,
   libraryTracks: [],
+  queue: [],
+  currentQueueIndex: -1,
   progressMs: 0,
   durationMs: 0,
   volume: 100,
@@ -38,6 +44,8 @@ export const useAppStore = create<AppState>((set) => ({
     set((state) => ({
       libraryTracks: [...state.libraryTracks, ...tracks],
     })),
+  setQueue: (queue) => set({ queue }),
+  setCurrentQueueIndex: (currentQueueIndex) => set({ currentQueueIndex }),
   setProgressMs: (progressMs) => set({ progressMs }),
   setDurationMs: (durationMs) => set({ durationMs }),
   setVolume: (volume) => set({ volume }),

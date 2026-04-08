@@ -117,12 +117,31 @@ export class PlayerOrchestrator {
   }
 
   public async play(track: Track): Promise<void> {
+    const store = useAppStore.getState();
+    const queueIndex = store.queue.findIndex((queueTrack) => queueTrack.id === track.id);
+    store.setCurrentQueueIndex(queueIndex);
+
     if (track.source !== this.activeSource) {
       await this.setActiveProvider(track.source);
     }
 
     await this.activeProvider.play(track);
     await this.syncStoreWithProvider();
+  }
+
+  public async playFromQueue(track: Track, queue: Track[]): Promise<void> {
+    const normalizedQueue = queue.slice();
+    const queueIndex = normalizedQueue.findIndex((queueTrack) => queueTrack.id === track.id);
+
+    if (queueIndex < 0) {
+      throw new Error(`Track ${track.id} is not present in the provided queue.`);
+    }
+
+    const store = useAppStore.getState();
+    store.setQueue(normalizedQueue);
+    store.setCurrentQueueIndex(queueIndex);
+
+    await this.play(track);
   }
 
   public async pause(): Promise<void> {
@@ -136,13 +155,29 @@ export class PlayerOrchestrator {
   }
 
   public async next(): Promise<void> {
-    await this.activeProvider.next();
-    await this.syncStoreWithProvider();
+    const store = useAppStore.getState();
+    const { queue, currentQueueIndex } = store;
+    const nextIndex = currentQueueIndex + 1;
+
+    if (queue.length === 0 || nextIndex >= queue.length) {
+      return;
+    }
+
+    store.setCurrentQueueIndex(nextIndex);
+    await this.play(queue[nextIndex]);
   }
 
   public async previous(): Promise<void> {
-    await this.activeProvider.previous();
-    await this.syncStoreWithProvider();
+    const store = useAppStore.getState();
+    const { queue, currentQueueIndex } = store;
+    const previousIndex = currentQueueIndex - 1;
+
+    if (queue.length === 0 || previousIndex < 0) {
+      return;
+    }
+
+    store.setCurrentQueueIndex(previousIndex);
+    await this.play(queue[previousIndex]);
   }
 
   public async seek(positionMs: number): Promise<void> {
@@ -191,6 +226,8 @@ export class PlayerOrchestrator {
     const store = useAppStore.getState();
     store.setCurrentTrack(null);
     store.setPlaybackState("idle");
+    store.setQueue([]);
+    store.setCurrentQueueIndex(-1);
     store.setProgressMs(0);
     store.setDurationMs(0);
   }

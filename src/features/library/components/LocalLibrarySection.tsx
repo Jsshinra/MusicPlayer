@@ -4,7 +4,7 @@ import { useLocalLibrary } from "../hooks/useLocalLibrary";
 export function LocalLibrarySection() {
   const currentTrack = useAppStore((state) => state.currentTrack);
   const playbackState = useAppStore((state) => state.playbackState);
-  const { tracks, onFileInputChange, playTrack } = useLocalLibrary();
+  const { tracks, onFileInputChange, playTrackFromLibrary } = useLocalLibrary();
 
   return (
     <section className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-5">
@@ -41,7 +41,7 @@ export function LocalLibrarySection() {
                   type="button"
                   className="flex w-full items-center justify-between rounded-md border border-neutral-800 bg-neutral-950/70 px-4 py-3 text-left transition-colors hover:border-emerald-500/50 hover:bg-neutral-800"
                   onClick={() => {
-                    void playTrack(track);
+                    void playTrackFromLibrary(track);
                   }}
                 >
                   <span className="min-w-0">
