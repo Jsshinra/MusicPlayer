@@ -7,6 +7,8 @@ export class PlayerOrchestrator {
   private providers: Map<SourceType, MusicProvider> = new Map();
   private initializedProviders: Set<SourceType> = new Set();
   private activeSource: SourceType | null = null;
+  private syncIntervalId: number | null = null;
+  private readonly syncIntervalMs = 250;
 
   private constructor() {}
 
@@ -52,9 +54,12 @@ export class PlayerOrchestrator {
       }
 
       this.activeSource = source;
-      useAppStore.getState().setSource(source);
+      const store = useAppStore.getState();
+      store.setSource(source);
+      await provider.setVolume(store.volume);
 
       await this.syncStoreWithProvider();
+      this.startSyncLoop();
     } catch (error) {
       console.error(`Failed to initialize provider ${source}:`, error);
       throw error;
@@ -81,11 +86,34 @@ export class PlayerOrchestrator {
     const provider = this.activeProvider;
     const store = useAppStore.getState();
 
-    const currentTrack = await provider.getCurrentTrack();
-    const playbackState = await provider.getPlaybackState();
+    const [currentTrack, playbackState, progressMs, durationMs] = await Promise.all([
+      provider.getCurrentTrack(),
+      provider.getPlaybackState(),
+      provider.getProgressMs(),
+      provider.getDurationMs(),
+    ]);
 
     store.setCurrentTrack(currentTrack);
     store.setPlaybackState(playbackState);
+    store.setProgressMs(progressMs);
+    store.setDurationMs(durationMs);
+  }
+
+  private startSyncLoop(): void {
+    this.stopSyncLoop();
+
+    this.syncIntervalId = window.setInterval(() => {
+      void this.syncStoreWithProvider();
+    }, this.syncIntervalMs);
+  }
+
+  private stopSyncLoop(): void {
+    if (this.syncIntervalId === null) {
+      return;
+    }
+
+    window.clearInterval(this.syncIntervalId);
+    this.syncIntervalId = null;
   }
 
   public async play(track: Track): Promise<void> {
@@ -123,8 +151,14 @@ export class PlayerOrchestrator {
   }
 
   public async setVolume(volume: number): Promise<void> {
-    await this.activeProvider.setVolume(volume);
-    useAppStore.getState().setVolume(volume);
+    const normalizedVolume = Math.max(0, Math.min(100, volume));
+    useAppStore.getState().setVolume(normalizedVolume);
+
+    if (!this.activeSource) {
+      return;
+    }
+
+    await this.activeProvider.setVolume(normalizedVolume);
   }
 
   public async getCurrentTrack(): Promise<Track | null> {
@@ -141,6 +175,24 @@ export class PlayerOrchestrator {
     } catch {
       return "idle";
     }
+  }
+
+  public async dispose(): Promise<void> {
+    this.stopSyncLoop();
+
+    const providerDisposals = Array.from(this.providers.values()).map((provider) =>
+      provider.dispose()
+    );
+    await Promise.allSettled(providerDisposals);
+
+    this.initializedProviders.clear();
+    this.activeSource = null;
+
+    const store = useAppStore.getState();
+    store.setCurrentTrack(null);
+    store.setPlaybackState("idle");
+    store.setProgressMs(0);
+    store.setDurationMs(0);
   }
 }
 

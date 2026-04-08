@@ -6,6 +6,7 @@ export class LocalProvider implements MusicProvider {
   private audio: HTMLAudioElement | null = null;
   private currentTrack: Track | null = null;
   private playbackState: PlaybackState = "idle";
+  private volume = 100;
 
   constructor() {}
 
@@ -16,6 +17,7 @@ export class LocalProvider implements MusicProvider {
     if (this.audio) return;
     
     this.audio = new Audio();
+    this.audio.volume = this.volume / 100;
     this.setupEventListeners();
   }
 
@@ -33,6 +35,7 @@ export class LocalProvider implements MusicProvider {
     this.audio.onended = () => {
       this.playbackState = "idle";
       this.currentTrack = null;
+      this.audio!.currentTime = 0;
     };
 
     this.audio.onerror = (e) => {
@@ -98,9 +101,11 @@ export class LocalProvider implements MusicProvider {
   }
 
   public async setVolume(volume: number): Promise<void> {
+    this.volume = Math.max(0, Math.min(100, volume));
+
     if (this.audio) {
       // Audio.volume expects a value between 0.0 and 1.0
-      this.audio.volume = Math.max(0, Math.min(1, volume / 100));
+      this.audio.volume = this.volume / 100;
     }
   }
 
@@ -110,6 +115,22 @@ export class LocalProvider implements MusicProvider {
 
   public async getPlaybackState(): Promise<PlaybackState> {
     return this.playbackState;
+  }
+
+  public async getProgressMs(): Promise<number> {
+    if (!this.audio) {
+      return 0;
+    }
+
+    return Math.floor(this.audio.currentTime * 1000);
+  }
+
+  public async getDurationMs(): Promise<number> {
+    if (!this.audio || !Number.isFinite(this.audio.duration) || this.audio.duration <= 0) {
+      return 0;
+    }
+
+    return Math.floor(this.audio.duration * 1000);
   }
 
   public async dispose(): Promise<void> {

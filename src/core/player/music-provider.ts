@@ -14,5 +14,7 @@ export interface MusicProvider {
   setVolume(volume: number): Promise<void>;
   getCurrentTrack(): Promise<Track | null>;
   getPlaybackState(): Promise<PlaybackState>;
+  getProgressMs(): Promise<number>;
+  getDurationMs(): Promise<number>;
   dispose(): Promise<void>;
 }
