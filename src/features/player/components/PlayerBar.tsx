@@ -1,120 +1,230 @@
-﻿import { ChangeEvent } from "react";
+import { ChangeEvent } from "react";
 import { playerOrchestrator } from "../../../core/player/player-orchestrator";
 import { useAppStore } from "../../../app/store/useAppStore";
 import { formatMsToClock } from "../../../shared/utils/format-time";
 
+/* ── SVG icons (inline, no external deps) ─────────────────── */
+
+function IconPrev() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M3 3h1.5v10H3V3zm2.5 5 7-4.5v9L5.5 8z" />
+    </svg>
+  );
+}
+
+function IconNext() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M11.5 3H13v10h-1.5V3zm-9 0 7 5-7 5V3z" />
+    </svg>
+  );
+}
+
+function IconPlay() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M3 2.5l11 5.5-11 5.5V2.5z" />
+    </svg>
+  );
+}
+
+function IconPause() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M3 2h3.5v12H3V2zm6.5 0H13v12H9.5V2z" />
+    </svg>
+  );
+}
+
+function IconVolume({ muted }: { muted: boolean }) {
+  return muted ? (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M8 2 4.5 5.5H1v5h3.5L8 14V2zm5.3 2.3-1.4 1.4A4 4 0 0 1 13 8a4 4 0 0 1-1.1 2.8l1.4 1.4A6 6 0 0 0 15 8a6 6 0 0 0-1.7-4.4zM2 2 1 3l2 2H1v6h3.5L8 14v-2.6L3.4 6.8 2 5.4V2z" />
+    </svg>
+  ) : (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M8 2 4.5 5.5H1v5h3.5L8 14V2zm4.5 1.5a6 6 0 0 1 0 9M10.7 5.3a3.5 3.5 0 0 1 0 5.4" />
+    </svg>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────── */
+
 export function PlayerBar() {
-  const currentTrack = useAppStore((state) => state.currentTrack);
-  const playbackState = useAppStore((state) => state.playbackState);
-  const progressMs = useAppStore((state) => state.progressMs);
-  const durationMs = useAppStore((state) => state.durationMs);
-  const volume = useAppStore((state) => state.volume);
-  const queue = useAppStore((state) => state.queue);
-  const currentQueueIndex = useAppStore((state) => state.currentQueueIndex);
+  /* ── state ───────────────────────────────────────────────── */
+  const currentTrack = useAppStore((s) => s.currentTrack);
+  const playbackState = useAppStore((s) => s.playbackState);
+  const progressMs = useAppStore((s) => s.progressMs);
+  const durationMs = useAppStore((s) => s.durationMs);
+  const volume = useAppStore((s) => s.volume);
+  const queue = useAppStore((s) => s.queue);
+  const currentQueueIndex = useAppStore((s) => s.currentQueueIndex);
+
+  /* ── derived ─────────────────────────────────────────────── */
   const hasTrack = currentTrack !== null;
   const canGoPrevious = currentQueueIndex > 0;
   const canGoNext = currentQueueIndex >= 0 && currentQueueIndex < queue.length - 1;
   const queuePosition =
     queue.length > 0 && currentQueueIndex >= 0
       ? `${currentQueueIndex + 1} / ${queue.length}`
-      : "- / -";
+      : null;
   const seekMax = durationMs > 0 ? durationMs : 1;
   const seekValue = Math.min(progressMs, seekMax);
+  const progressPct = ((seekValue / seekMax) * 100).toFixed(2);
+  const isPlaying = playbackState === "playing";
 
-  const handleSeek = (event: ChangeEvent<HTMLInputElement>) => {
-    const targetMs = Number(event.currentTarget.value);
-    void playerOrchestrator.seek(targetMs);
+  /* ── handlers (lógica sin tocar) ─────────────────────────── */
+  const handleSeek = (e: ChangeEvent<HTMLInputElement>) => {
+    void playerOrchestrator.seek(Number(e.currentTarget.value));
+  };
+  const handleVolumeChange = (e: ChangeEvent<HTMLInputElement>) => {
+    void playerOrchestrator.setVolume(Number(e.currentTarget.value));
+  };
+  const handlePlayPause = () => {
+    if (isPlaying) void playerOrchestrator.pause();
+    else void playerOrchestrator.resume();
   };
 
-  const handleVolumeChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const targetVolume = Number(event.currentTarget.value);
-    void playerOrchestrator.setVolume(targetVolume);
-  };
-
+  /* ── render ──────────────────────────────────────────────── */
   return (
-    <footer className="border-t border-zinc-800 bg-zinc-950 px-6 py-4">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          {currentTrack ? (
-            <div>
-              <div className="truncate text-sm font-semibold text-white">{currentTrack.title}</div>
-              <div className="truncate text-xs text-zinc-400">
-                {currentTrack.artist} - Queue {queuePosition}
-              </div>
-            </div>
-          ) : (
-            <div className="text-sm text-zinc-500">No track playing</div>
-          )}
-        </div>
+    <footer className="border-t border-zinc-800/60 bg-zinc-950/95 px-6 py-3">
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-            onClick={() => {
-              void playerOrchestrator.previous();
-            }}
-            disabled={!canGoPrevious}
-          >
-            Prev
-          </button>
-          <button
-            type="button"
-            className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
-            onClick={() => {
-              if (playbackState === "playing") {
-                void playerOrchestrator.pause();
-                return;
-              }
-              void playerOrchestrator.resume();
-            }}
-            disabled={!hasTrack}
-          >
-            {playbackState === "playing" ? "Pause" : "Play"}
-          </button>
-          <button
-            type="button"
-            className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm font-medium text-zinc-300 transition-colors hover:border-zinc-700 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-            onClick={() => {
-              void playerOrchestrator.next();
-            }}
-            disabled={!canGoNext}
-          >
-            Next
-          </button>
-        </div>
+      {/* ── Progress bar (full width, top of footer) ── */}
+      <div className="mb-3 flex items-center gap-3">
+        <span className="w-9 text-right font-mono text-[11px] text-zinc-500 tabular-nums">
+          {formatMsToClock(progressMs)}
+        </span>
 
-        <div className="flex items-center gap-2">
-          <span className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-[11px] font-medium tracking-wide text-zinc-300">
-            {playbackState.toUpperCase()}
-          </span>
-          <span className="text-xs text-zinc-400">Vol</span>
+        <div className="relative flex-1 h-[3px] group">
+          {/* Track */}
+          <div className="absolute inset-0 rounded-full bg-zinc-800" />
+          {/* Fill */}
+          <div
+            className="absolute inset-y-0 left-0 rounded-full bg-zinc-400 group-hover:bg-white transition-colors duration-150"
+            style={{ width: `${progressPct}%` }}
+          />
+          {/* Input */}
           <input
             type="range"
             min={0}
-            max={100}
-            step={1}
-            value={volume}
-            onChange={handleVolumeChange}
-            className="h-1.5 w-28 cursor-pointer accent-white"
+            max={seekMax}
+            step={250}
+            value={seekValue}
+            onChange={handleSeek}
+            disabled={!hasTrack}
+            aria-label="Seek"
+            className="absolute inset-0 w-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
           />
-          <span className="w-8 text-right text-xs text-zinc-400">{volume}</span>
         </div>
+
+        <span className="w-9 font-mono text-[11px] text-zinc-500 tabular-nums">
+          {formatMsToClock(durationMs)}
+        </span>
       </div>
 
-      <div className="flex items-center gap-3">
-        <span className="w-10 text-right text-xs text-zinc-400">{formatMsToClock(progressMs)}</span>
-        <input
-          type="range"
-          min={0}
-          max={seekMax}
-          step={250}
-          value={seekValue}
-          onChange={handleSeek}
-          disabled={!hasTrack}
-          className="h-1.5 flex-1 cursor-pointer accent-white disabled:cursor-not-allowed disabled:opacity-40"
-        />
-        <span className="w-10 text-xs text-zinc-400">{formatMsToClock(durationMs)}</span>
+      {/* ── Three-column row ── */}
+      <div className="grid grid-cols-3 items-center gap-4">
+
+        {/* LEFT — track info */}
+        <div className="min-w-0">
+          {currentTrack ? (
+            <div className="space-y-0.5">
+              <p className="truncate text-sm font-medium text-white leading-tight">
+                {currentTrack.title}
+              </p>
+              <div className="flex items-center gap-2">
+                <p className="truncate text-xs text-zinc-500 leading-tight">
+                  {currentTrack.artist ?? "Unknown artist"}
+                </p>
+                {queuePosition && (
+                  <>
+                    <span className="text-zinc-700 text-xs">·</span>
+                    <span className="shrink-0 text-[11px] text-zinc-600 tabular-nums">
+                      {queuePosition}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-zinc-600 italic">Nothing playing</p>
+          )}
+        </div>
+
+        {/* CENTER — transport controls */}
+        <div className="flex items-center justify-center gap-4">
+          {/* Prev */}
+          <button
+            type="button"
+            aria-label="Previous track"
+            onClick={() => void playerOrchestrator.previous()}
+            disabled={!canGoPrevious}
+            className="text-zinc-500 transition-colors hover:text-white disabled:opacity-25 disabled:cursor-not-allowed"
+          >
+            <IconPrev />
+          </button>
+
+          {/* Play / Pause — principal CTA */}
+          <button
+            type="button"
+            aria-label={isPlaying ? "Pause" : "Play"}
+            onClick={handlePlayPause}
+            disabled={!hasTrack}
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900 text-white transition-all hover:border-zinc-500 hover:bg-zinc-800 active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+          >
+            {isPlaying ? <IconPause /> : <IconPlay />}
+          </button>
+
+          {/* Next */}
+          <button
+            type="button"
+            aria-label="Next track"
+            onClick={() => void playerOrchestrator.next()}
+            disabled={!canGoNext}
+            className="text-zinc-500 transition-colors hover:text-white disabled:opacity-25 disabled:cursor-not-allowed"
+          >
+            <IconNext />
+          </button>
+        </div>
+
+        {/* RIGHT — volume + playback state badge */}
+        <div className="flex items-center justify-end gap-3">
+          {/* State badge */}
+          <span className="rounded text-[10px] font-medium uppercase tracking-widest text-zinc-600">
+            {playbackState}
+          </span>
+
+          {/* Volume */}
+          <div className="flex items-center gap-2">
+            <span className="text-zinc-600">
+              <IconVolume muted={volume === 0} />
+            </span>
+
+            <div className="relative h-[3px] w-24 group">
+              <div className="absolute inset-0 rounded-full bg-zinc-800" />
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-zinc-500 group-hover:bg-zinc-300 transition-colors duration-150"
+                style={{ width: `${volume}%` }}
+              />
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={volume}
+                onChange={handleVolumeChange}
+                aria-label="Volume"
+                className="absolute inset-0 w-full opacity-0 cursor-pointer"
+              />
+            </div>
+
+            <span className="w-6 text-right font-mono text-[11px] text-zinc-600 tabular-nums">
+              {volume}
+            </span>
+          </div>
+        </div>
+
       </div>
     </footer>
   );
