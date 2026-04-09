@@ -1,4 +1,5 @@
 import { Track } from "../../../shared/types/music";
+import { localPathToFileUri } from "../../../shared/utils/local-file-uri";
 
 const SUPPORTED_AUDIO_EXTENSIONS = new Set([
   "mp3",
@@ -29,13 +30,18 @@ function trackTitleFromFileName(fileName: string): string {
 }
 
 function mapFileToTrack(file: File, index: number): Track {
+  const fileWithPath = file as File & { path?: string };
+  const localPath = fileWithPath.path;
+  const uri = localPath ? localPathToFileUri(localPath) : URL.createObjectURL(file);
+
   return {
     id: `local-${file.name}-${file.lastModified}-${index}`,
     source: "local",
     title: trackTitleFromFileName(file.name),
     artist: "Local File",
     durationMs: 0,
-    uri: URL.createObjectURL(file),
+    uri,
+    localPath,
   };
 }
 

@@ -84,3 +84,6 @@ dist
 dist-electron
 out
 release
+  
+# Local media files
+media/

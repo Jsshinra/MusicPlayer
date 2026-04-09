@@ -9,11 +9,13 @@ interface UseLocalLibraryResult {
   importFiles: (files: FileList | null) => void;
   onFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
   playTrackFromLibrary: (track: Track) => Promise<void>;
+  removeTrackFromLibrary: (track: Track) => Promise<void>;
 }
 
 export function useLocalLibrary(): UseLocalLibraryResult {
   const tracks = useAppStore((state) => state.libraryTracks);
   const appendLibraryTracks = useAppStore((state) => state.appendLibraryTracks);
+  const setLibraryTracks = useAppStore((state) => state.setLibraryTracks);
 
   const importFiles = useCallback(
     (files: FileList | null) => {
@@ -44,10 +46,24 @@ export function useLocalLibrary(): UseLocalLibraryResult {
     [tracks]
   );
 
+  const removeTrackFromLibrary = useCallback(
+    async (track: Track) => {
+      const nextTracks = tracks.filter((item) => item.id !== track.id);
+      setLibraryTracks(nextTracks);
+      await playerOrchestrator.removeTrackFromQueue(track.id);
+
+      if (track.uri.startsWith("blob:")) {
+        URL.revokeObjectURL(track.uri);
+      }
+    },
+    [setLibraryTracks, tracks]
+  );
+
   return {
     tracks,
     importFiles,
     onFileInputChange,
     playTrackFromLibrary,
+    removeTrackFromLibrary,
   };
 }

@@ -10,4 +10,5 @@ export interface Track {
   durationMs: number;
   artworkUrl?: string;
   uri: string;
+  localPath?: string;
 }

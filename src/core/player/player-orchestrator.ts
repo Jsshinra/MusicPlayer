@@ -9,6 +9,7 @@ export class PlayerOrchestrator {
   private activeSource: SourceType | null = null;
   private syncIntervalId: number | null = null;
   private readonly syncIntervalMs = 250;
+  private isAutoplayAdvancing = false;
 
   private constructor() {}
 
@@ -85,6 +86,7 @@ export class PlayerOrchestrator {
 
     const provider = this.activeProvider;
     const store = useAppStore.getState();
+    const previousTrack = store.currentTrack;
 
     const [currentTrack, playbackState, progressMs, durationMs] = await Promise.all([
       provider.getCurrentTrack(),
@@ -97,6 +99,37 @@ export class PlayerOrchestrator {
     store.setPlaybackState(playbackState);
     store.setProgressMs(progressMs);
     store.setDurationMs(durationMs);
+
+    await this.tryAutoplayNextOnTrackEnd(previousTrack, currentTrack, playbackState);
+  }
+
+  private async tryAutoplayNextOnTrackEnd(
+    previousTrack: Track | null,
+    currentTrack: Track | null,
+    playbackState: PlaybackState
+  ): Promise<void> {
+    if (this.isAutoplayAdvancing) {
+      return;
+    }
+
+    const trackEnded =
+      previousTrack !== null && currentTrack === null && playbackState === "idle";
+    if (!trackEnded) {
+      return;
+    }
+
+    const store = useAppStore.getState();
+    const nextIndex = store.currentQueueIndex + 1;
+    if (nextIndex < 0 || nextIndex >= store.queue.length) {
+      return;
+    }
+
+    this.isAutoplayAdvancing = true;
+    try {
+      await this.next();
+    } finally {
+      this.isAutoplayAdvancing = false;
+    }
   }
 
   private startSyncLoop(): void {
@@ -117,10 +150,6 @@ export class PlayerOrchestrator {
   }
 
   public async play(track: Track): Promise<void> {
-    const store = useAppStore.getState();
-    const queueIndex = store.queue.findIndex((queueTrack) => queueTrack.id === track.id);
-    store.setCurrentQueueIndex(queueIndex);
-
     if (track.source !== this.activeSource) {
       await this.setActiveProvider(track.source);
     }
@@ -142,6 +171,53 @@ export class PlayerOrchestrator {
     store.setCurrentQueueIndex(queueIndex);
 
     await this.play(track);
+  }
+
+  public async removeTrackFromQueue(trackId: string): Promise<void> {
+    const store = useAppStore.getState();
+    const { queue, currentQueueIndex, currentTrack } = store;
+    const removedIndex = queue.findIndex((track) => track.id === trackId);
+
+    if (removedIndex < 0) {
+      return;
+    }
+
+    const nextQueue = queue.filter((track) => track.id !== trackId);
+    store.setQueue(nextQueue);
+
+    if (currentTrack?.id !== trackId) {
+      if (nextQueue.length === 0) {
+        store.setCurrentQueueIndex(-1);
+      } else if (removedIndex < currentQueueIndex) {
+        store.setCurrentQueueIndex(currentQueueIndex - 1);
+      } else if (removedIndex === currentQueueIndex) {
+        store.setCurrentQueueIndex(Math.min(currentQueueIndex, nextQueue.length - 1));
+      }
+      return;
+    }
+
+    if (nextQueue.length === 0) {
+      if (this.activeSource) {
+        const provider = this.providers.get(this.activeSource);
+        if (provider) {
+          await provider.dispose();
+        }
+        this.initializedProviders.delete(this.activeSource);
+      }
+
+      store.setCurrentQueueIndex(-1);
+      store.setCurrentTrack(null);
+      store.setPlaybackState("idle");
+      store.setProgressMs(0);
+      store.setDurationMs(0);
+      return;
+    }
+
+    const autoplayIndex =
+      removedIndex < nextQueue.length ? removedIndex : nextQueue.length - 1;
+    store.setCurrentQueueIndex(autoplayIndex);
+
+    await this.play(nextQueue[autoplayIndex]);
   }
 
   public async pause(): Promise<void> {
