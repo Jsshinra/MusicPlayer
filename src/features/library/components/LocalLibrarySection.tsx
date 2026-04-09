@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "../../../app/store/useAppStore";
 import { useLocalLibrary } from "../hooks/useLocalLibrary";
 import type { Track } from "../../../shared/types/music";
@@ -36,6 +36,14 @@ function IconAdd() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
       <path d="M8 1.5a.5.5 0 0 1 .5.5v5.5H14a.5.5 0 0 1 0 1H8.5V14a.5.5 0 0 1-1 0V8.5H2a.5.5 0 0 1 0-1h5.5V2a.5.5 0 0 1 .5-.5z" />
+    </svg>
+  );
+}
+
+function IconSearch() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.242 1.656a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z" />
     </svg>
   );
 }
@@ -145,6 +153,26 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+/* ── No results ─────────────────────────────────────────────── */
+
+function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-14 text-center">
+      <p className="text-sm text-zinc-500">
+        No results for{" "}
+        <span className="font-medium text-zinc-300">&ldquo;{query}&rdquo;</span>
+      </p>
+      <button
+        type="button"
+        onClick={onClear}
+        className="mt-3 text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors"
+      >
+        Clear search
+      </button>
+    </div>
+  );
+}
+
 /* ── Main section ──────────────────────────────────────────── */
 
 export function LocalLibrarySection() {
@@ -156,6 +184,17 @@ export function LocalLibrarySection() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const [, setOpenMenuTrackId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  const filteredTracks = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return tracks;
+    return tracks.filter(
+      (t) =>
+        t.title.toLowerCase().includes(q) ||
+        (t.artist ?? "").toLowerCase().includes(q)
+    );
+  }, [tracks, query]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -173,7 +212,7 @@ export function LocalLibrarySection() {
     <section ref={sectionRef}>
 
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-5 flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold tracking-tight text-white">
             Library
@@ -199,7 +238,36 @@ export function LocalLibrarySection() {
         </label>
       </div>
 
-      {/* Column headers (only when tracks exist) */}
+      {/* Search — only shown when there are tracks */}
+      {tracks.length > 0 && (
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 focus-within:border-zinc-700 transition-colors">
+          <span className="shrink-0 text-zinc-600">
+            <IconSearch />
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.currentTarget.value)}
+            placeholder="Search by title or artist…"
+            aria-label="Search library"
+            className="flex-1 bg-transparent text-sm text-white placeholder:text-zinc-600 outline-none"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+              className="shrink-0 text-zinc-600 hover:text-zinc-300 transition-colors"
+            >
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854z" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Column header */}
       {tracks.length > 0 && (
         <div className="mb-1 flex items-center gap-3 px-3">
           <span className="w-6" />
@@ -209,12 +277,14 @@ export function LocalLibrarySection() {
         </div>
       )}
 
-      {/* Track list / empty state */}
+      {/* Track list / empty state / no results */}
       {tracks.length === 0 ? (
         <EmptyState onAdd={() => fileInputRef.current?.click()} />
+      ) : filteredTracks.length === 0 ? (
+        <NoResults query={query} onClear={() => setQuery("")} />
       ) : (
         <ul className="space-y-px">
-          {tracks.map((track, index) => (
+          {filteredTracks.map((track, index) => (
             <TrackRow
               key={track.id}
               track={track}
