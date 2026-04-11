@@ -5,6 +5,8 @@ import { localPathToFileUri } from "../../shared/utils/local-file-uri";
  
 const MAX_RECENT_TRACKS = 20;
  
+export type RepeatMode = "off" | "one" | "all";
+
 interface AppState {
   source: SourceType;
   playbackState: PlaybackState;
@@ -18,7 +20,9 @@ interface AppState {
   isVoiceListening: boolean;
   recentTracks: Track[];
   searchQuery: string;
- 
+  shuffleEnabled: boolean;
+  repeatMode: RepeatMode;
+
   setSource: (source: SourceType) => void;
   setPlaybackState: (state: PlaybackState) => void;
   setCurrentTrack: (track: Track | null) => void;
@@ -33,6 +37,8 @@ interface AppState {
   addRecentTrack: (track: Track) => void;
   clearRecentTracks: () => void;
   setSearchQuery: (query: string) => void;
+  setShuffleEnabled: (enabled: boolean) => void;
+  setRepeatMode: (mode: RepeatMode) => void;
 }
  
 export const useAppStore = create<AppState>()(
@@ -50,15 +56,26 @@ export const useAppStore = create<AppState>()(
       isVoiceListening: false,
       recentTracks: [],
       searchQuery: "",
+      shuffleEnabled: false,
+      repeatMode: "off" as RepeatMode,
  
       setSource: (source) => set({ source }),
       setPlaybackState: (playbackState) => set({ playbackState }),
       setCurrentTrack: (currentTrack) => set({ currentTrack }),
       setLibraryTracks: (libraryTracks) => set({ libraryTracks }),
       appendLibraryTracks: (tracks) =>
-        set((state) => ({
-          libraryTracks: [...state.libraryTracks, ...tracks],
-        })),
+        set((state) => {
+          const existingIds = new Set(state.libraryTracks.map((t) => t.id));
+          const existingPaths = new Set(
+            state.libraryTracks.map((t) => t.localPath).filter(Boolean)
+          );
+          const newTracks = tracks.filter(
+            (t) =>
+              !existingIds.has(t.id) &&
+              (!t.localPath || !existingPaths.has(t.localPath))
+          );
+          return { libraryTracks: [...state.libraryTracks, ...newTracks] };
+        }),
       setQueue: (queue) => set({ queue }),
       setCurrentQueueIndex: (currentQueueIndex) => set({ currentQueueIndex }),
       setProgressMs: (progressMs) => set({ progressMs }),
@@ -76,8 +93,11 @@ export const useAppStore = create<AppState>()(
         }),
  
       clearRecentTracks: () => set({ recentTracks: [] }),
- 
+
       setSearchQuery: (searchQuery) => set({ searchQuery }),
+
+      setShuffleEnabled: (shuffleEnabled) => set({ shuffleEnabled }),
+      setRepeatMode: (repeatMode) => set({ repeatMode }),
     }),
     {
       name: "music-player-store",
@@ -102,31 +122,54 @@ export const useAppStore = create<AppState>()(
           recentTracks: persistedRecents,
           volume: state.volume,
           searchQuery: state.searchQuery,
+          shuffleEnabled: state.shuffleEnabled,
+          repeatMode: state.repeatMode,
         };
       },
       merge: (persistedState, currentState) => {
-        const typedPersisted = (persistedState as Partial<AppState>) ?? {};
- 
-        const rehydrateTrack = (track: Track): Track => ({
-          ...track,
-          uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
-        });
- 
-        const persistedLibrary = (typedPersisted.libraryTracks ?? []).map(rehydrateTrack);
-        const persistedRecents = (typedPersisted.recentTracks ?? []).map(rehydrateTrack);
- 
-        return {
-          ...currentState,
-          ...typedPersisted,
-          libraryTracks: persistedLibrary,
-          recentTracks: persistedRecents,
-          queue: [],
-          currentQueueIndex: -1,
-          currentTrack: null,
-          playbackState: "idle",
-          progressMs: 0,
-          durationMs: 0,
-        };
+        try {
+          const typedPersisted = (persistedState as Partial<AppState>) ?? {};
+
+          const migrateId = (id: string): string => {
+            try {
+              return /^local-.+-\d+-\d+$/.test(id) ? id.replace(/-\d+$/, "") : id;
+            } catch {
+              return id;
+            }
+          };
+
+          const rehydrateTrack = (track: Track): Track => ({
+            ...track,
+            id: migrateId(track.id),
+            uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
+          });
+
+          const rawLibrary = typedPersisted.libraryTracks;
+          const rawRecents = typedPersisted.recentTracks;
+
+          const persistedLibrary = Array.isArray(rawLibrary)
+            ? rawLibrary.map(rehydrateTrack)
+            : [];
+          const persistedRecents = Array.isArray(rawRecents)
+            ? rawRecents.map(rehydrateTrack)
+            : [];
+
+          return {
+            ...currentState,
+            ...typedPersisted,
+            libraryTracks: persistedLibrary,
+            recentTracks: persistedRecents,
+            queue: [],
+            currentQueueIndex: -1,
+            currentTrack: null,
+            playbackState: "idle",
+            progressMs: 0,
+            durationMs: 0,
+          };
+        } catch (err) {
+          console.error("[store] merge failed, using current state:", err);
+          return currentState;
+        }
       },
     }
   )

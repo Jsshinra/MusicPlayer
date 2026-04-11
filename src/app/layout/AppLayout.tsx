@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { LocalLibrarySection } from "../../features/library/components/LocalLibrarySection";
 import { RecentTracksSection } from "../../features/library/components/RecentTracksSection";
+import { YoutubeDownloader } from "../../features/downloader/components/YoutubeDownloader";
 import { PlayerBar } from "../../features/player/components/PlayerBar";
 import { AmbientGlow } from "../../shared/components/AmbientGlow";
 import { Sidebar } from "./Sidebar";
 
-export type ActiveView = "library" | "recents";
+export type ActiveView = "library" | "recents" | "download";
 
 export default function AppLayout() {
   const [activeView, setActiveView] = useState<ActiveView>("library");
@@ -16,11 +17,9 @@ export default function AppLayout() {
       <Sidebar activeView={activeView} onViewChange={setActiveView} />
       <div className="relative z-10 flex flex-1 flex-col bg-black/10 rounded-xl overflow-hidden">
         <main className="flex-1 overflow-y-auto px-6 py-6 md:px-8 md:py-8">
-          {activeView === "library" ? (
-            <LocalLibrarySection />
-          ) : (
-            <RecentTracksSection />
-          )}
+          {activeView === "library" && <LocalLibrarySection />}
+          {activeView === "recents" && <RecentTracksSection />}
+          {activeView === "download" && <YoutubeDownloader />}
         </main>
         <PlayerBar />
       </div>

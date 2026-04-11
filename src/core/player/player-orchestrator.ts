@@ -125,8 +125,36 @@ export class PlayerOrchestrator {
     }
 
     const store = useAppStore.getState();
-    const nextIndex = store.currentQueueIndex + 1;
-    if (nextIndex < 0 || nextIndex >= store.queue.length) {
+    const { repeatMode, queue, currentQueueIndex } = store;
+
+    if (repeatMode === "one") {
+      // Replay the same track
+      if (previousTrack === null) return;
+      this.isAutoplayAdvancing = true;
+      try {
+        await this.play(previousTrack);
+      } finally {
+        this.isAutoplayAdvancing = false;
+      }
+      return;
+    }
+
+    const nextIndex = currentQueueIndex + 1;
+    const isLastTrack = nextIndex >= queue.length;
+
+    if (isLastTrack && repeatMode === "all" && queue.length > 0) {
+      // Loop back to start
+      this.isAutoplayAdvancing = true;
+      try {
+        store.setCurrentQueueIndex(0);
+        await this.play(queue[0]);
+      } finally {
+        this.isAutoplayAdvancing = false;
+      }
+      return;
+    }
+
+    if (nextIndex < 0 || isLastTrack) {
       return;
     }
 
@@ -238,11 +266,18 @@ export class PlayerOrchestrator {
 
   public async next(): Promise<void> {
     const store = useAppStore.getState();
-    const { queue, currentQueueIndex } = store;
-    const nextIndex = currentQueueIndex + 1;
+    const { queue, currentQueueIndex, shuffleEnabled } = store;
 
-    if (queue.length === 0 || nextIndex >= queue.length) {
-      return;
+    if (queue.length === 0) return;
+
+    let nextIndex: number;
+    if (shuffleEnabled && queue.length > 1) {
+      // Pick a random index that is not the current one
+      const candidates = queue.map((_, i) => i).filter((i) => i !== currentQueueIndex);
+      nextIndex = candidates[Math.floor(Math.random() * candidates.length)];
+    } else {
+      nextIndex = currentQueueIndex + 1;
+      if (nextIndex >= queue.length) return;
     }
 
     store.setCurrentQueueIndex(nextIndex);

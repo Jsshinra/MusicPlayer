@@ -1,5 +1,12 @@
-import { app, BrowserWindow, protocol } from 'electron'
+import { app, BrowserWindow, ipcMain, protocol } from 'electron'
 import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
+import {
+  startDownload,
+  cancelDownload,
+  checkDependencies,
+} from './downloader'
+import { pickAndImportFiles, importFromPath } from './library-handler'
 
 process.env.DIST = join(__dirname, '../dist')
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST!, '../public')
@@ -14,36 +21,52 @@ function createWindow() {
       preload: join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
-      webSecurity: false, // permite cargar file:// desde el renderer
+      webSecurity: false,
     },
   })
 
-  // En modo desarrollo, Vite inyecta una variable VITE_DEV_SERVER_URL en process.env
   if (process.env.VITE_DEV_SERVER_URL) {
     win.loadURL(process.env.VITE_DEV_SERVER_URL)
-    // win.webContents.openDevTools()
   } else {
-    // produccion
     win.loadFile(join(process.env.DIST!, 'index.html'))
   }
 }
 
-// Registrar protocolo antes de que la app esté lista
+// ── IPC handlers ─────────────────────────────────────────────────────────────
+
+ipcMain.handle('library:pick-files', () => pickAndImportFiles())
+ipcMain.handle('library:import-from-path', (_e, filePath: string) => importFromPath(filePath))
+
+ipcMain.handle('download:check-deps', () => checkDependencies())
+
+ipcMain.handle('download:get-music-dir', () =>
+  join(app.getPath('music'), 'MusicApp')
+)
+
+ipcMain.on('download:start', (_event, { url, outputDir }: { url: string; outputDir: string }) => {
+  if (!win) return
+  // Ensure output directory exists
+  try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
+  startDownload({ url, outputDir }, win)
+})
+
+ipcMain.on('download:cancel', () => cancelDownload())
+
+// ── App lifecycle ─────────────────────────────────────────────────────────────
+
 app.whenReady().then(() => {
-  // Manejador para carga de archivos locales
-  // Nota: registerFileProtocol es legacy, pero lo usamos como pide la solución sugerida
   protocol.registerFileProtocol('file', (request, callback) => {
     const url = request.url.replace('file:///', '')
     const path = decodeURIComponent(url)
-    try {
-      return callback({ path })
-    } catch (error) {
+    try { return callback({ path }) } catch (error) {
       console.error('Failed to register protocol', error)
     }
   })
 
   createWindow()
 })
+
+app.on('before-quit', () => cancelDownload())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

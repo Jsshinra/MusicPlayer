@@ -1,15 +1,29 @@
-import { ChangeEvent, useCallback } from "react";
+import { useCallback } from "react";
 import { useAppStore } from "../../../app/store/useAppStore";
 import { playerOrchestrator } from "../../../core/player/player-orchestrator";
 import { Track } from "../../../shared/types/music";
+import { localPathToFileUri } from "../../../shared/utils/local-file-uri";
 import { mapFilesToLocalTracks } from "../model/local-library-mapper";
 
 interface UseLocalLibraryResult {
   tracks: Track[];
-  importFiles: (files: FileList | null) => void;
-  onFileInputChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  pickAndImport: () => Promise<void>;
+  importDroppedFiles: (files: File[]) => Promise<void>;
   playTrackFromLibrary: (track: Track) => Promise<void>;
   removeTrackFromLibrary: (track: Track) => Promise<void>;
+}
+
+function trackMetaToTrack(meta: TrackMeta): Track {
+  return {
+    id: `local-${meta.path}`,
+    source: "local",
+    title: meta.title,
+    artist: meta.artist,
+    album: meta.album,
+    durationMs: meta.durationMs,
+    uri: localPathToFileUri(meta.path),
+    localPath: meta.path,
+  };
 }
 
 export function useLocalLibrary(): UseLocalLibraryResult {
@@ -17,27 +31,22 @@ export function useLocalLibrary(): UseLocalLibraryResult {
   const appendLibraryTracks = useAppStore((state) => state.appendLibraryTracks);
   const setLibraryTracks = useAppStore((state) => state.setLibraryTracks);
 
-  const importFiles = useCallback(
-    (files: FileList | null) => {
-      if (!files || files.length === 0) {
-        return;
-      }
+  // Primary import: opens native file dialog, reads metadata in main process
+  const pickAndImport = useCallback(async () => {
+    const metas = await window.libraryAPI.pickFiles();
+    if (metas.length > 0) {
+      appendLibraryTracks(metas.map(trackMetaToTrack));
+    }
+  }, [appendLibraryTracks]);
 
-      const mappedTracks = mapFilesToLocalTracks(Array.from(files));
-      if (mappedTracks.length > 0) {
-        appendLibraryTracks(mappedTracks);
-      }
-    },
-    [appendLibraryTracks]
-  );
-
-  const onFileInputChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      importFiles(event.currentTarget.files);
-      event.currentTarget.value = "";
-    },
-    [importFiles]
-  );
+  // Drag & drop: files already have .path in Electron, use existing mapper
+  const importDroppedFiles = useCallback(async (files: File[]) => {
+    if (files.length === 0) return;
+    const mapped = await mapFilesToLocalTracks(files);
+    if (mapped.length > 0) {
+      appendLibraryTracks(mapped);
+    }
+  }, [appendLibraryTracks]);
 
   const playTrackFromLibrary = useCallback(
     async (track: Track) => {
@@ -52,17 +61,16 @@ export function useLocalLibrary(): UseLocalLibraryResult {
       setLibraryTracks(nextTracks);
       await playerOrchestrator.removeTrackFromQueue(track.id);
 
-      if (track.uri.startsWith("blob:")) {
-        URL.revokeObjectURL(track.uri);
-      }
+      if (track.uri.startsWith("blob:")) URL.revokeObjectURL(track.uri);
+      if (track.artworkUrl?.startsWith("blob:")) URL.revokeObjectURL(track.artworkUrl);
     },
     [setLibraryTracks, tracks]
   );
 
   return {
     tracks,
-    importFiles,
-    onFileInputChange,
+    pickAndImport,
+    importDroppedFiles,
     playTrackFromLibrary,
     removeTrackFromLibrary,
   };

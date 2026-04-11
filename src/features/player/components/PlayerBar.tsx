@@ -1,6 +1,6 @@
 import { ChangeEvent } from "react";
 import { playerOrchestrator } from "../../../core/player/player-orchestrator";
-import { useAppStore } from "../../../app/store/useAppStore";
+import { useAppStore, type RepeatMode } from "../../../app/store/useAppStore";
 import { formatMsToClock } from "../../../shared/utils/format-time";
 
 /* ── SVG icons (inline, no external deps) ─────────────────── */
@@ -49,6 +49,31 @@ function IconVolume({ muted }: { muted: boolean }) {
   );
 }
 
+function IconShuffle() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M0 3.5A.5.5 0 0 1 .5 3H1c2.202 0 3.827 1.24 4.874 2.418.49.552.865 1.102 1.126 1.532.26-.43.636-.98 1.126-1.532C9.173 4.24 10.798 3 13 3v1c-1.798 0-3.173 1.01-4.126 2.082A9.624 9.624 0 0 0 7.556 8a9.624 9.624 0 0 0 1.317 1.918C9.828 10.99 11.204 12 13 12v1c-2.202 0-3.827-1.24-4.874-2.418A10.595 10.595 0 0 1 7 9.05c-.26.43-.636.98-1.126 1.532C4.827 11.76 3.202 13 1 13H.5a.5.5 0 0 1 0-1H1c1.798 0 3.173-1.01 4.126-2.082A9.624 9.624 0 0 0 6.444 8a9.624 9.624 0 0 0-1.317-1.918C4.172 5.01 2.796 4 1 4H.5a.5.5 0 0 1-.5-.5z" />
+      <path d="M13 5.466V2.5a.5.5 0 0 1 .854-.354l2.5 2.5a.5.5 0 0 1 0 .708l-2.5 2.5A.5.5 0 0 1 13 7.5V5.466c-.785.101-1.608.48-2.39 1.081A9.88 9.88 0 0 0 9.344 8a9.88 9.88 0 0 0 1.265 1.453C11.392 10.054 12.215 10.433 13 10.534V8.5a.5.5 0 0 1 .854-.354l2.5 2.5a.5.5 0 0 1 0 .708l-2.5 2.5A.5.5 0 0 1 13 13.5v-2.966c-1.073-.145-2.106-.68-3.015-1.419A11.095 11.095 0 0 1 8.625 8a11.094 11.094 0 0 1 1.36-1.115C10.894 6.147 11.927 5.61 13 5.466z" />
+    </svg>
+  );
+}
+
+function IconRepeat({ mode }: { mode: RepeatMode }) {
+  if (mode === "one") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+        <path d="M11 4v1.466a.25.25 0 0 0 .41.192l2.36-1.966a.25.25 0 0 0 0-.384l-2.36-1.966a.25.25 0 0 0-.41.192V3H5a5 5 0 0 0-4.48 7.223.5.5 0 0 0 .896-.446A4 4 0 0 1 5 4h6zm4.48 1.777a.5.5 0 0 0-.896.446A4 4 0 0 1 11 12H5v-1.466a.25.25 0 0 0-.41-.192l-2.36 1.966a.25.25 0 0 0 0 .384l2.36 1.966a.25.25 0 0 0 .41-.192V13h6a5 5 0 0 0 4.48-7.223z" />
+        <path d="M9 5.5a.5.5 0 0 0-.854-.354l-1.5 1.5a.5.5 0 1 0 .708.708L8 6.707V10.5a.5.5 0 0 0 1 0v-5z" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M11 4v1.466a.25.25 0 0 0 .41.192l2.36-1.966a.25.25 0 0 0 0-.384l-2.36-1.966a.25.25 0 0 0-.41.192V3H5a5 5 0 0 0-4.48 7.223.5.5 0 0 0 .896-.446A4 4 0 0 1 5 4h6zm4.48 1.777a.5.5 0 0 0-.896.446A4 4 0 0 1 11 12H5v-1.466a.25.25 0 0 0-.41-.192l-2.36 1.966a.25.25 0 0 0 0 .384l2.36 1.966a.25.25 0 0 0 .41-.192V13h6a5 5 0 0 0 4.48-7.223z" />
+    </svg>
+  );
+}
+
 /* ─────────────────────────────────────────────────────────── */
 
 export function PlayerBar() {
@@ -60,6 +85,10 @@ export function PlayerBar() {
   const volume = useAppStore((s) => s.volume);
   const queue = useAppStore((s) => s.queue);
   const currentQueueIndex = useAppStore((s) => s.currentQueueIndex);
+  const shuffleEnabled = useAppStore((s) => s.shuffleEnabled);
+  const repeatMode = useAppStore((s) => s.repeatMode);
+  const setShuffleEnabled = useAppStore((s) => s.setShuffleEnabled);
+  const setRepeatMode = useAppStore((s) => s.setRepeatMode);
 
   /* ── derived ─────────────────────────────────────────────── */
   const hasTrack = currentTrack !== null;
@@ -84,6 +113,13 @@ export function PlayerBar() {
   const handlePlayPause = () => {
     if (isPlaying) void playerOrchestrator.pause();
     else void playerOrchestrator.resume();
+  };
+
+  const handleShuffleToggle = () => setShuffleEnabled(!shuffleEnabled);
+
+  const handleRepeatCycle = () => {
+    const next: RepeatMode = repeatMode === "off" ? "all" : repeatMode === "all" ? "one" : "off";
+    setRepeatMode(next);
   };
 
   /* ── render ──────────────────────────────────────────────── */
@@ -154,6 +190,21 @@ export function PlayerBar() {
 
         {/* CENTER — transport controls */}
         <div className="flex items-center justify-center gap-4">
+          {/* Shuffle */}
+          <button
+            type="button"
+            aria-label="Toggle shuffle"
+            onClick={handleShuffleToggle}
+            className={[
+              "transition-colors",
+              shuffleEnabled
+                ? "text-white"
+                : "text-zinc-600 hover:text-zinc-400",
+            ].join(" ")}
+          >
+            <IconShuffle />
+          </button>
+
           {/* Prev */}
           <button
             type="button"
@@ -185,6 +236,21 @@ export function PlayerBar() {
             className="text-zinc-500 transition-colors hover:text-white disabled:opacity-25 disabled:cursor-not-allowed"
           >
             <IconNext />
+          </button>
+
+          {/* Repeat */}
+          <button
+            type="button"
+            aria-label="Cycle repeat mode"
+            onClick={handleRepeatCycle}
+            className={[
+              "transition-colors",
+              repeatMode !== "off"
+                ? "text-white"
+                : "text-zinc-600 hover:text-zinc-400",
+            ].join(" ")}
+          >
+            <IconRepeat mode={repeatMode} />
           </button>
         </div>
 

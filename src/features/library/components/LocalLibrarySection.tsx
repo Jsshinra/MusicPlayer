@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "../../../app/store/useAppStore";
 import { useLocalLibrary } from "../hooks/useLocalLibrary";
 import type { Track } from "../../../shared/types/music";
@@ -149,6 +149,7 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
       >
         Add your first song
       </button>
+      <p className="mt-2 text-xs text-zinc-700">or drag &amp; drop files here</p>
     </div>
   );
 }
@@ -178,13 +179,38 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
 export function LocalLibrarySection() {
   const currentTrack = useAppStore((s) => s.currentTrack);
   const playbackState = useAppStore((s) => s.playbackState);
-  const { tracks, onFileInputChange, playTrackFromLibrary, removeTrackFromLibrary } =
+  const { tracks, pickAndImport, importDroppedFiles, playTrackFromLibrary, removeTrackFromLibrary } =
     useLocalLibrary();
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const [, setOpenMenuTrackId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [isDragging, setIsDragging] = useState(false);
+  const dragCounterRef = useRef(0);
+
+  const handleDragEnter = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    dragCounterRef.current += 1;
+    if (dragCounterRef.current === 1) setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    dragCounterRef.current -= 1;
+    if (dragCounterRef.current === 0) setIsDragging(false);
+  };
+
+  const handleDragOver = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+  };
+
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    dragCounterRef.current = 0;
+    setIsDragging(false);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length > 0) void importDroppedFiles(files);
+  };
 
   const filteredTracks = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -209,7 +235,19 @@ export function LocalLibrarySection() {
   }, []);
 
   return (
-    <section ref={sectionRef}>
+    <section
+      ref={sectionRef}
+      onDragEnter={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+      className={isDragging ? "relative" : undefined}
+    >
+      {isDragging && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-zinc-500 bg-zinc-900/80 backdrop-blur-sm">
+          <p className="text-sm font-medium text-zinc-300">Drop audio files here</p>
+        </div>
+      )}
 
       {/* Header */}
       <div className="mb-5 flex items-center justify-between">
@@ -224,18 +262,14 @@ export function LocalLibrarySection() {
           </p>
         </div>
 
-        <label className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white">
+        <button
+          type="button"
+          onClick={() => void pickAndImport()}
+          className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white"
+        >
           <IconAdd />
           Add songs
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac,.aac,.webm"
-            multiple
-            className="hidden"
-            onChange={onFileInputChange}
-          />
-        </label>
+        </button>
       </div>
 
       {/* Search — only shown when there are tracks */}
@@ -279,7 +313,7 @@ export function LocalLibrarySection() {
 
       {/* Track list / empty state / no results */}
       {tracks.length === 0 ? (
-        <EmptyState onAdd={() => fileInputRef.current?.click()} />
+        <EmptyState onAdd={() => void pickAndImport()} />
       ) : filteredTracks.length === 0 ? (
         <NoResults query={query} onClear={() => setQuery("")} />
       ) : (

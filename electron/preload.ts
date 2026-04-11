@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { TrackMeta } from './library-handler'
 
-// Exponemos APIs seguras al navegador
+// Generic ipcRenderer (kept for compatibility)
 contextBridge.exposeInMainWorld('ipcRenderer', {
   on(...args: Parameters<typeof ipcRenderer.on>) {
     const [channel, listener] = args
@@ -17,5 +18,42 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   invoke(...args: Parameters<typeof ipcRenderer.invoke>) {
     const [channel, ...omit] = args
     return ipcRenderer.invoke(channel, ...omit)
+  },
+})
+
+// Library API
+contextBridge.exposeInMainWorld('libraryAPI', {
+  pickFiles: (): Promise<TrackMeta[]> => ipcRenderer.invoke('library:pick-files'),
+  importFromPath: (filePath: string): Promise<TrackMeta> => ipcRenderer.invoke('library:import-from-path', filePath),
+})
+
+// Typed download API
+contextBridge.exposeInMainWorld('downloadAPI', {
+  checkDeps: (): Promise<{ ytdlp: boolean; ffmpeg: boolean }> =>
+    ipcRenderer.invoke('download:check-deps'),
+
+  getMusicDir: (): Promise<string> =>
+    ipcRenderer.invoke('download:get-music-dir'),
+
+  start: (url: string, outputDir: string): void =>
+    ipcRenderer.send('download:start', { url, outputDir }),
+
+  cancel: (): void =>
+    ipcRenderer.send('download:cancel'),
+
+  onProgress: (cb: (data: { percent: number; speed: string; eta: string }) => void) => {
+    ipcRenderer.on('download:progress', (_e, data) => cb(data))
+  },
+
+  onDone: (cb: (data: { filePath: string }) => void) => {
+    ipcRenderer.on('download:done', (_e, data) => cb(data))
+  },
+
+  onError: (cb: (data: { message: string }) => void) => {
+    ipcRenderer.on('download:error', (_e, data) => cb(data))
+  },
+
+  removeAllListeners: (channel: 'download:progress' | 'download:done' | 'download:error') => {
+    ipcRenderer.removeAllListeners(channel)
   },
 })
