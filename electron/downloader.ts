@@ -1,6 +1,6 @@
 import { app, BrowserWindow } from 'electron'
 import { spawn, ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import ffmpegStatic from 'ffmpeg-static'
 import YTDlpWrap from 'yt-dlp-wrap'
@@ -105,25 +105,27 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
     opts.url,
   ]
 
-  const proc = spawn(ytdlp, args, { shell: false })
+  // Snapshot existing MP3s before download so we can diff afterwards.
+  // readdirSync uses the native OS API (UTF-16 on Windows) — handles any filename encoding.
+  const existingMp3s = new Set(
+    readdirSync(opts.outputDir).filter(f => f.toLowerCase().endsWith('.mp3'))
+  )
+
+  const proc = spawn(ytdlp, args, {
+    shell: false,
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+  })
   activeProcess = proc
   isCancelling = false
 
-  // Collect ALL completed file paths (one per track in a playlist)
-  const resolvedPaths: string[] = []
   const stderrLines: string[] = []
   let playlistIndex: number | undefined
   let playlistCount: number | undefined
 
   proc.stdout.on('data', (chunk: Buffer) => {
-    for (const line of chunk.toString().split('\n')) {
-      // Detect each finished track (ExtractAudio = conversion done, file is ready)
-      const destMatch =
-        /\[ExtractAudio\] Destination:\s+(.+\.mp3)/.exec(line) ??
-        /\[download\] (.+\.mp3) has already been downloaded/.exec(line)
-      if (destMatch) {
-        resolvedPaths.push(destMatch[1].trim())
-      }
+    for (const rawLine of chunk.toString('utf8').split('\n')) {
+      const line = rawLine.trimEnd()
+      if (!line) continue
 
       // Playlist item counter: "[download] Downloading item 2 of 10"
       const itemMatch = PLAYLIST_ITEM_RE.exec(line)
@@ -159,10 +161,19 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
       return
     }
 
-    if (code === 0 && resolvedPaths.length > 0) {
-      // Send one done event per completed track so each gets added to the library
-      for (const filePath of resolvedPaths) {
-        win.webContents.send('download:done', { filePath })
+    if (code === 0) {
+      // Find MP3s that didn't exist before the download.
+      // readdirSync uses the native OS file API so Unicode filenames are always correct.
+      const newMp3s = readdirSync(opts.outputDir)
+        .filter(f => f.toLowerCase().endsWith('.mp3') && !existingMp3s.has(f))
+
+      if (newMp3s.length > 0) {
+        for (const fileName of newMp3s) {
+          win.webContents.send('download:done', { filePath: join(opts.outputDir, fileName) })
+        }
+      } else {
+        // Nothing new — either --no-overwrites skipped it or something went wrong
+        win.webContents.send('download:error', { message: 'No new tracks downloaded. The file may already exist.' })
       }
     } else if (code !== null) {
       const detail = stderrLines.length > 0

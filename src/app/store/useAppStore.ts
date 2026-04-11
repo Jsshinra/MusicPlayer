@@ -4,6 +4,17 @@ import { SourceType, PlaybackState, Track } from "../../shared/types/music";
 import { localPathToFileUri } from "../../shared/utils/local-file-uri";
  
 const MAX_RECENT_TRACKS = 20;
+
+/** Minimal title cleanup applied when loading persisted tracks from the store. */
+function cleanStoredTitle(title: string | undefined): string {
+  if (!title) return ''
+  return title
+    .replace(/[\x00-\x1F\x7F]/g, '')
+    .replace(/\s*[\(\[][^\)\]]*(?:official|oficial|lyric|video|audio|visualizer|hd|hq|4k|mv|vevo|clip|explicit|clean|remix|version|edit|música?)s?[^\)\]]*[\)\]]\s*/gi, '')
+    .replace(/[\s–—-]+(?:official(?:\s+(?:music\s+)?(?:video|audio))?|oficial(?:\s+(?:music\s+)?(?:video|audio))?|lyric\s+video|visualizer|mv)\s*$/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim() || title.trim()
+}
  
 export type RepeatMode = "off" | "one" | "all";
 
@@ -160,6 +171,7 @@ export const useAppStore = create<AppState>()(
             ...track,
             id: migrateId(track.id),
             uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
+            title: cleanStoredTitle(track.title),
           });
 
           const rawLibrary = typedPersisted.libraryTracks;

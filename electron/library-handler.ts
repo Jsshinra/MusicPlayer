@@ -91,10 +91,13 @@ function titleFromPath(filePath: string): string {
 
 function cleanTitle(raw: string): string {
   return raw
+    .replace(/[\x00-\x1F\x7F]/g, '')   // strip control chars / null bytes from ID3 tags
     .replace(/_/g, ' ')
     .replace(/\s*[|\/\\]\s*/g, ' - ')
+    // Remove () or [] blocks that contain known YT/promo keywords
     .replace(/\s*[\(\[][^\)\]]*(?:official|oficial|lyric|video|audio|visualizer|hd|hq|4k|mv|vevo|clip|explicit|clean|remix|version|edit|m[uú]sica?)s?[^\)\]]*[\)\]]\s*/gi, '')
-    .replace(/\s*[-–—]?\s*\b(?:video\s*oficial|oficial\s*video|official\s*(?:music\s*)?video|official\s*(?:music\s*)?audio|lyric\s*video|visualizer|oficial|official|mv)\s*$/gi, '')
+    // Remove trailing standalone promo keywords preceded by at least one separator
+    .replace(/[\s–—-]+(?:official(?:\s+(?:music\s+)?(?:video|audio))?|oficial(?:\s+(?:music\s+)?(?:video|audio))?|lyric\s+video|visualizer|mv)\s*$/gi, '')
     .replace(/\s{2,}/g, ' ')
     .trim()
 }
