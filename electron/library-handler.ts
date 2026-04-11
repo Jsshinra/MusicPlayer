@@ -1,4 +1,7 @@
-import { dialog } from 'electron'
+import { app, dialog } from 'electron'
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { parseFile } from 'music-metadata'
 
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'webm']
@@ -9,7 +12,24 @@ export interface TrackMeta {
   artist: string
   album?: string
   durationMs: number
-  artworkDataUrl?: string
+  /** Absolute path to the cached artwork file on disk (persists across sessions) */
+  artworkPath?: string
+}
+
+function getArtworkCacheDir(): string {
+  const dir = join(app.getPath('userData'), 'artwork-cache')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+function cacheArtwork(trackPath: string, data: Buffer, mimeType: string): string {
+  const ext = mimeType.split('/')[1]?.replace('jpeg', 'jpg') ?? 'jpg'
+  const hash = createHash('sha1').update(trackPath).digest('hex')
+  const cachePath = join(getArtworkCacheDir(), `${hash}.${ext}`)
+  if (!existsSync(cachePath)) {
+    writeFileSync(cachePath, data)
+  }
+  return cachePath
 }
 
 function titleFromPath(filePath: string): string {
@@ -31,11 +51,14 @@ async function readMeta(filePath: string): Promise<TrackMeta> {
   try {
     const { common, format } = await parseFile(filePath, { skipCovers: false, duration: true })
 
-    let artworkDataUrl: string | undefined
+    let artworkPath: string | undefined
     const pic = common.picture?.[0]
     if (pic) {
-      const b64 = Buffer.from(pic.data).toString('base64')
-      artworkDataUrl = `data:${pic.format};base64,${b64}`
+      try {
+        artworkPath = cacheArtwork(filePath, Buffer.from(pic.data), pic.format)
+      } catch {
+        // artwork cache write failed — continue without it
+      }
     }
 
     return {
@@ -44,7 +67,7 @@ async function readMeta(filePath: string): Promise<TrackMeta> {
       artist: common.artist?.trim() || 'Unknown artist',
       album: common.album?.trim() || undefined,
       durationMs: format.duration ? Math.floor(format.duration * 1000) : 0,
-      artworkDataUrl,
+      artworkPath,
     }
   } catch {
     return {

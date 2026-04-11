@@ -51,7 +51,7 @@ export function useDownloader(outputDir: string) {
           durationMs: meta.durationMs,
           uri: localPathToFileUri(meta.path),
           localPath: meta.path,
-          artworkUrl: meta.artworkDataUrl,
+          artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
         }
         appendLibraryTracks([track])
       } catch (err) {

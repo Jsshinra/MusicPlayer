@@ -3,7 +3,6 @@ import { useAppStore } from "../../../app/store/useAppStore";
 import { playerOrchestrator } from "../../../core/player/player-orchestrator";
 import { Track } from "../../../shared/types/music";
 import { localPathToFileUri } from "../../../shared/utils/local-file-uri";
-import { mapFilesToLocalTracks } from "../model/local-library-mapper";
 
 interface UseLocalLibraryResult {
   tracks: Track[];
@@ -23,7 +22,7 @@ function trackMetaToTrack(meta: TrackMeta): Track {
     durationMs: meta.durationMs,
     uri: localPathToFileUri(meta.path),
     localPath: meta.path,
-    artworkUrl: meta.artworkDataUrl,
+    artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
   };
 }
 
@@ -40,12 +39,47 @@ export function useLocalLibrary(): UseLocalLibraryResult {
     }
   }, [appendLibraryTracks]);
 
-  // Drag & drop: files already have .path in Electron, use existing mapper
+  // Drag & drop: use the main-process handler (same path as pickFiles) so
+  // IDs, artwork and localPath are generated consistently and persist correctly.
   const importDroppedFiles = useCallback(async (files: File[]) => {
     if (files.length === 0) return;
-    const mapped = await mapFilesToLocalTracks(files);
-    if (mapped.length > 0) {
-      appendLibraryTracks(mapped);
+
+    const AUDIO_EXTS = new Set(["mp3", "wav", "ogg", "m4a", "flac", "aac", "webm"]);
+    const isAudio = (f: File) => {
+      if (f.type.startsWith("audio/")) return true;
+      const ext = f.name.split(".").pop()?.toLowerCase();
+      return ext ? AUDIO_EXTS.has(ext) : false;
+    };
+
+    const audioFiles = files.filter(isAudio);
+    if (audioFiles.length === 0) return;
+
+    const results = await Promise.allSettled(
+      audioFiles.map(async (file) => {
+        const path = (file as File & { path?: string }).path;
+        if (!path) return null;
+        const meta = await window.libraryAPI.importFromPath(path);
+        const track: Track = {
+          id: `local-${meta.path}`,
+          source: "local",
+          title: meta.title,
+          artist: meta.artist,
+          album: meta.album,
+          durationMs: meta.durationMs,
+          uri: localPathToFileUri(meta.path),
+          localPath: meta.path,
+          artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
+        };
+        return track;
+      })
+    );
+
+    const tracks = results
+      .filter((r): r is PromiseFulfilledResult<Track> => r.status === "fulfilled" && r.value !== null)
+      .map((r) => r.value);
+
+    if (tracks.length > 0) {
+      appendLibraryTracks(tracks);
     }
   }, [appendLibraryTracks]);
 

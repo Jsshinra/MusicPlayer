@@ -110,8 +110,11 @@ export const useAppStore = create<AppState>()(
         removeItem: (name: string) => window.electronStore.removeItem(name),
       })),
       partialize: (state) => {
-        const stripArtwork = ({ artworkUrl: _, ...track }: Track) => ({
+        // Keep artworkUrl only if it's a persistent file:// URI.
+        // Blob URLs and data: URLs are session-only and must be stripped.
+        const stripArtwork = ({ artworkUrl, ...track }: Track) => ({
           ...track,
+          artworkUrl: artworkUrl?.startsWith('file://') ? artworkUrl : undefined,
           uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
         });
 
