@@ -162,30 +162,48 @@ export function PlayerBar() {
       {/* ── Three-column row ── */}
       <div className="grid grid-cols-3 items-center gap-4">
 
-        {/* LEFT — track info */}
-        <div className="min-w-0">
-          {currentTrack ? (
-            <div className="space-y-0.5">
-              <p className="truncate text-sm font-medium text-white leading-tight">
-                {currentTrack.title}
-              </p>
-              <div className="flex items-center gap-2">
-                <p className="truncate text-xs text-zinc-500 leading-tight">
-                  {currentTrack.artist ?? "Unknown artist"}
+        {/* LEFT — artwork + track info */}
+        <div className="flex items-center gap-3 min-w-0">
+          {/* Artwork */}
+          <div className="shrink-0 h-10 w-10 rounded-md overflow-hidden bg-zinc-900 border border-zinc-800 flex items-center justify-center">
+            {currentTrack?.artworkUrl ? (
+              <img
+                src={currentTrack.artworkUrl}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" className="text-zinc-700">
+                <path d="M9 3a1 1 0 0 0-2 0v5.5a2.5 2.5 0 1 0 2 2.45V3zM8 12.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/>
+              </svg>
+            )}
+          </div>
+
+          {/* Text */}
+          <div className="min-w-0">
+            {currentTrack ? (
+              <div className="space-y-0.5">
+                <p className="truncate text-sm font-medium text-white leading-tight">
+                  {currentTrack.title}
                 </p>
-                {queuePosition && (
-                  <>
-                    <span className="text-zinc-700 text-xs">·</span>
-                    <span className="shrink-0 text-[11px] text-zinc-600 tabular-nums">
-                      {queuePosition}
-                    </span>
-                  </>
-                )}
+                <div className="flex items-center gap-2">
+                  <p className="truncate text-xs text-zinc-500 leading-tight">
+                    {currentTrack.artist ?? "Unknown artist"}
+                  </p>
+                  {queuePosition && (
+                    <>
+                      <span className="text-zinc-700 text-xs">·</span>
+                      <span className="shrink-0 text-[11px] text-zinc-600 tabular-nums">
+                        {queuePosition}
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          ) : (
-            <p className="text-xs text-zinc-600 italic">Nothing playing</p>
-          )}
+            ) : (
+              <p className="text-xs text-zinc-600 italic">Nothing playing</p>
+            )}
+          </div>
         </div>
 
         {/* CENTER — transport controls */}

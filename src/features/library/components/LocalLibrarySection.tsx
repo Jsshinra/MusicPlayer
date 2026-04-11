@@ -2,6 +2,7 @@ import { DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "../../../app/store/useAppStore";
 import { useLocalLibrary } from "../hooks/useLocalLibrary";
 import type { Track } from "../../../shared/types/music";
+import { formatMsToClock } from "../../../shared/utils/format-time";
 
 /* ── Icons ─────────────────────────────────────────────────── */
 
@@ -117,12 +118,19 @@ function TrackRow({
           </span>
         </button>
 
+        {/* Duration */}
+        {track.durationMs > 0 && (
+          <span className="shrink-0 text-[11px] tabular-nums text-zinc-600 group-hover:opacity-0 transition-opacity duration-100">
+            {formatMsToClock(track.durationMs)}
+          </span>
+        )}
+
         {/* Remove button — visible only on hover */}
         <button
           type="button"
           aria-label={`Remove ${track.title}`}
           onClick={() => onRemove(track)}
-          className="shrink-0 text-zinc-700 opacity-0 transition-opacity duration-100 hover:text-zinc-300 group-hover:opacity-100"
+          className="shrink-0 text-zinc-700 opacity-0 absolute right-3 transition-opacity duration-100 hover:text-zinc-300 group-hover:opacity-100"
         >
           <IconRemove />
         </button>

@@ -9,6 +9,7 @@ export interface TrackMeta {
   artist: string
   album?: string
   durationMs: number
+  artworkDataUrl?: string
 }
 
 function titleFromPath(filePath: string): string {
@@ -28,13 +29,22 @@ function cleanTitle(raw: string): string {
 
 async function readMeta(filePath: string): Promise<TrackMeta> {
   try {
-    const { common, format } = await parseFile(filePath, { skipCovers: true, duration: true })
+    const { common, format } = await parseFile(filePath, { skipCovers: false, duration: true })
+
+    let artworkDataUrl: string | undefined
+    const pic = common.picture?.[0]
+    if (pic) {
+      const b64 = Buffer.from(pic.data).toString('base64')
+      artworkDataUrl = `data:${pic.format};base64,${b64}`
+    }
+
     return {
       path: filePath,
       title: cleanTitle(common.title?.trim() || titleFromPath(filePath)),
       artist: common.artist?.trim() || 'Unknown artist',
       album: common.album?.trim() || undefined,
       durationMs: format.duration ? Math.floor(format.duration * 1000) : 0,
+      artworkDataUrl,
     }
   } catch {
     return {

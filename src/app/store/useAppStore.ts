@@ -109,14 +109,14 @@ export const useAppStore = create<AppState>()(
       partialize: (state) => {
         const persistedLibrary = state.libraryTracks
           .filter((track) => Boolean(track.localPath))
-          .map((track) => ({
+          .map(({ artworkUrl: _, ...track }) => ({
             ...track,
             uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
           }));
- 
+
         const persistedRecents = state.recentTracks
           .filter((track) => Boolean(track.localPath))
-          .map((track) => ({
+          .map(({ artworkUrl: _, ...track }) => ({
             ...track,
             uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
           }));

@@ -6,6 +6,7 @@ interface TrackMeta {
   artist: string
   album?: string
   durationMs: number
+  artworkDataUrl?: string
 }
 
 interface Window {

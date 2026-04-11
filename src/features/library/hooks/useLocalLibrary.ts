@@ -23,6 +23,7 @@ function trackMetaToTrack(meta: TrackMeta): Track {
     durationMs: meta.durationMs,
     uri: localPathToFileUri(meta.path),
     localPath: meta.path,
+    artworkUrl: meta.artworkDataUrl,
   };
 }
 

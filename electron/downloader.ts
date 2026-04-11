@@ -143,6 +143,8 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
     '--restrict-filenames',
     '--no-overwrites',
     '--embed-metadata',
+    '--embed-thumbnail',
+    '--convert-thumbnails', 'jpg',
     '--progress',
     '--newline',
     '--ffmpeg-location', ffmpeg,
