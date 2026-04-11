@@ -12,10 +12,12 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "ffmpeg-static": "^5.3.0",
     "music-metadata": "^11.12.3",
     "music-metadata-browser": "^2.5.11",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
+    "yt-dlp-wrap": "^2.3.12",
     "zustand": "^5.0.12"
   },
   "devDependencies": {

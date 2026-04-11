@@ -16,6 +16,13 @@ export default defineConfig({
     electron({
       main: {
         entry: 'electron/main.ts',
+        vite: {
+          build: {
+            rollupOptions: {
+              external: ['ffmpeg-static'],
+            },
+          },
+        },
       },
       preload: {
         input: 'electron/preload.ts',

@@ -1,99 +1,46 @@
 import { app, BrowserWindow } from 'electron'
-import { spawn, execSync, ChildProcess } from 'node:child_process'
+import { spawn, ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-
-// ── Windows PATH from registry (no PowerShell quoting issues) ─────────────────
-
-function getWindowsFullPath(): string {
-  if (process.platform !== 'win32') return process.env.PATH ?? ''
-  try {
-    const machine = execSync(
-      'reg query "HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment" /v Path',
-      { encoding: 'utf8', timeout: 3000 }
-    ).match(/Path\s+REG_(?:EXPAND_)?SZ\s+(.+)/i)?.[1]?.trim() ?? ''
-
-    const user = execSync(
-      'reg query "HKCU\\Environment" /v Path',
-      { encoding: 'utf8', timeout: 3000 }
-    ).match(/Path\s+REG_(?:EXPAND_)?SZ\s+(.+)/i)?.[1]?.trim() ?? ''
-
-    return `${machine};${user}`
-  } catch {
-    return process.env.PATH ?? ''
-  }
-}
-
-function findInPath(bin: string, pathString: string): string | null {
-  for (const dir of pathString.split(';')) {
-    const candidate = join(dir.trim(), `${bin}.exe`)
-    if (existsSync(candidate)) return candidate
-  }
-  return null
-}
+import ffmpegStatic from 'ffmpeg-static'
+import YTDlpWrap from 'yt-dlp-wrap'
 
 // ── Binary resolution ─────────────────────────────────────────────────────────
 
-function resolveBin(name: string): string {
+export function getFfmpegPath(): string {
   if (app.isPackaged) {
-    const bundled = join(process.resourcesPath, 'bin', name + (process.platform === 'win32' ? '.exe' : ''))
+    const bundled = join(process.resourcesPath, 'bin', 'ffmpeg' + (process.platform === 'win32' ? '.exe' : ''))
     if (existsSync(bundled)) return bundled
   }
-  if (process.platform !== 'win32') return name
-
-  // Check common install locations first (fast, no subprocess)
-  const home = process.env.USERPROFILE ?? process.env.HOME ?? ''
-  const candidates = [
-    join(home, 'AppData', 'Local', 'Microsoft', 'WinGet', 'Links', `${name}.exe`),
-    join(home, 'AppData', 'Local', 'Programs', name, `${name}.exe`),
-    join('C:\\', 'ProgramData', 'chocolatey', 'bin', `${name}.exe`),
-    join('C:\\', 'ffmpeg', 'bin', `${name}.exe`),
-  ]
-  const found = candidates.find(existsSync)
-  if (found) return found
-
-  // Search in fresh PATH from registry
-  const fullPath = getWindowsFullPath()
-  return findInPath(name, fullPath) ?? name
+  return ffmpegStatic!
 }
 
-export function getYtdlpPath() { return resolveBin('yt-dlp') }
-export function getFfmpegPath() { return resolveBin('ffmpeg') }
+function getYtdlpBinaryPath(): string {
+  return join(app.getPath('userData'), `yt-dlp${process.platform === 'win32' ? '.exe' : ''}`)
+}
+
+export function getYtdlpPath(): string {
+  return getYtdlpBinaryPath()
+}
 
 // ── Availability check ────────────────────────────────────────────────────────
 
-function checkBinWindows(bin: string): Promise<boolean> {
-  return new Promise((resolve) => {
-    const home = process.env.USERPROFILE ?? process.env.HOME ?? ''
-    const commonPaths = [
-      join(home, 'AppData', 'Local', 'Microsoft', 'WinGet', 'Links', `${bin}.exe`),
-      join(home, 'AppData', 'Local', 'Programs', bin, `${bin}.exe`),
-      join('C:\\', 'ProgramData', 'chocolatey', 'bin', `${bin}.exe`),
-      join('C:\\', 'ffmpeg', 'bin', `${bin}.exe`),
-    ]
-    if (commonPaths.some(existsSync)) { resolve(true); return }
-
-    // Search registry PATH
-    try {
-      const fullPath = getWindowsFullPath()
-      resolve(findInPath(bin, fullPath) !== null)
-    } catch {
-      resolve(false)
-    }
-  })
-}
-
-function checkBin(bin: string): Promise<boolean> {
-  if (process.platform === 'win32') return checkBinWindows(bin)
-  return new Promise((resolve) => {
-    const proc = spawn('which', [bin], { shell: false })
-    proc.on('error', () => resolve(false))
-    proc.on('close', (code) => resolve(code === 0))
-  })
+async function ensureYtdlp(): Promise<boolean> {
+  const binPath = getYtdlpBinaryPath()
+  if (existsSync(binPath)) return true
+  try {
+    await YTDlpWrap.downloadFromGithub(binPath)
+    return existsSync(binPath)
+  } catch {
+    return false
+  }
 }
 
 export async function checkDependencies(): Promise<{ ytdlp: boolean; ffmpeg: boolean }> {
-  const [ytdlp, ffmpeg] = await Promise.all([checkBin('yt-dlp'), checkBin('ffmpeg')])
+  const [ytdlp, ffmpeg] = await Promise.all([
+    ensureYtdlp(),
+    Promise.resolve(!!ffmpegStatic && existsSync(ffmpegStatic)),
+  ])
   return { ytdlp, ffmpeg }
 }
 
@@ -132,7 +79,6 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
     return
   }
 
-  // Resolve real binary paths at download time (not at check time)
   const ytdlp = getYtdlpPath()
   const ffmpeg = getFfmpegPath()
 
@@ -152,10 +98,7 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
     opts.url,
   ]
 
-  // Inject fresh PATH so yt-dlp can find ffmpeg even if Electron's PATH is stale
-  const env = { ...process.env, PATH: getWindowsFullPath() }
-
-  const proc = spawn(ytdlp, args, { shell: false, env })
+  const proc = spawn(ytdlp, args, { shell: false })
   activeProcess = proc
 
   let resolvedPath: string | null = null

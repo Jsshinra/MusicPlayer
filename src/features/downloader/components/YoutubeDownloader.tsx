@@ -47,52 +47,45 @@ function MissingDepsBanner({
   return (
     <div className="rounded-xl border border-red-900/50 bg-red-950/30 px-5 py-4 space-y-3">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-red-400">Missing required tools</p>
+        <p className="text-sm font-medium text-red-400">Setup failed</p>
         <button
           type="button"
           onClick={onRecheck}
           disabled={checking}
           className="text-[10px] text-zinc-600 underline underline-offset-4 hover:text-zinc-300 disabled:opacity-40 disabled:no-underline transition-colors"
         >
-          {checking ? 'Checking…' : 'Recheck'}
+          {checking ? 'Retrying…' : 'Retry'}
         </button>
       </div>
       <ul className="space-y-2">
         {!ytdlp && (
           <li className="space-y-0.5">
             <p className="text-xs font-medium text-zinc-300">
-              <span className="font-mono">yt-dlp</span> — not found
+              <span className="font-mono">yt-dlp</span> — failed to download
             </p>
             <p className="text-xs text-zinc-600">
-              Install:{' '}
-              <span className="font-mono text-zinc-400">winget install yt-dlp</span>
-              {' '}or download from{' '}
-              <span className="font-mono text-zinc-400">github.com/yt-dlp/yt-dlp</span>
+              Check your internet connection and hit Retry.
             </p>
           </li>
         )}
         {!ffmpeg && (
           <li className="space-y-0.5">
             <p className="text-xs font-medium text-zinc-300">
-              <span className="font-mono">ffmpeg</span> — not found
+              <span className="font-mono">ffmpeg</span> — bundled binary not found
             </p>
             <p className="text-xs text-zinc-600">
-              Install:{' '}
-              <span className="font-mono text-zinc-400">winget install ffmpeg</span>
+              Try reinstalling the app.
             </p>
           </li>
         )}
       </ul>
-      <div className="flex items-center justify-between pt-1">
-        <p className="text-[10px] text-zinc-700">
-          After installing, hit Recheck.
-        </p>
+      <div className="flex items-center justify-end pt-1">
         <button
           type="button"
           onClick={onForce}
           className="text-[10px] text-zinc-600 underline underline-offset-4 hover:text-zinc-400 transition-colors"
         >
-          I have them installed, try anyway
+          Try anyway
         </button>
       </div>
     </div>
@@ -146,7 +139,7 @@ export function YoutubeDownloader() {
 
       {/* Dep check loading */}
       {!deps.checked && (
-        <p className="text-xs text-zinc-600">Checking dependencies…</p>
+        <p className="text-xs text-zinc-600">Setting up tools…</p>
       )}
 
       {/* Dep warnings */}
