@@ -47,11 +47,14 @@ export async function checkDependencies(): Promise<{ ytdlp: boolean; ffmpeg: boo
 // ── Progress parsing ──────────────────────────────────────────────────────────
 
 const PROGRESS_RE = /\[download\]\s+([\d.]+)%\s+of\s+[\d.]+\S+\s+at\s+([\d.]+\S+)\s+ETA\s+(\S+)/
+const PLAYLIST_ITEM_RE = /\[download\] Downloading item (\d+) of (\d+)/
 
 export interface DownloadProgress {
   percent: number
   speed: string
   eta: string
+  playlistIndex?: number
+  playlistCount?: number
 }
 
 export function parseProgress(line: string): DownloadProgress | null {
@@ -68,9 +71,14 @@ export interface DownloadOptions {
 }
 
 let activeProcess: ChildProcess | null = null
+let isCancelling = false
 
 export function cancelDownload() {
-  if (activeProcess) { activeProcess.kill(); activeProcess = null }
+  if (activeProcess) {
+    isCancelling = true
+    activeProcess.kill()
+    activeProcess = null
+  }
 }
 
 export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
@@ -86,7 +94,6 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
     '--extract-audio',
     '--audio-format', 'mp3',
     '--audio-quality', '0',
-    '--restrict-filenames',
     '--no-overwrites',
     '--embed-metadata',
     '--embed-thumbnail',
@@ -100,19 +107,38 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
 
   const proc = spawn(ytdlp, args, { shell: false })
   activeProcess = proc
+  isCancelling = false
 
-  let resolvedPath: string | null = null
+  // Collect ALL completed file paths (one per track in a playlist)
+  const resolvedPaths: string[] = []
   const stderrLines: string[] = []
+  let playlistIndex: number | undefined
+  let playlistCount: number | undefined
 
   proc.stdout.on('data', (chunk: Buffer) => {
     for (const line of chunk.toString().split('\n')) {
+      // Detect each finished track (ExtractAudio = conversion done, file is ready)
       const destMatch =
         /\[ExtractAudio\] Destination:\s+(.+\.mp3)/.exec(line) ??
         /\[download\] (.+\.mp3) has already been downloaded/.exec(line)
-      if (destMatch) resolvedPath = destMatch[1].trim()
+      if (destMatch) {
+        resolvedPaths.push(destMatch[1].trim())
+      }
+
+      // Playlist item counter: "[download] Downloading item 2 of 10"
+      const itemMatch = PLAYLIST_ITEM_RE.exec(line)
+      if (itemMatch) {
+        playlistIndex = parseInt(itemMatch[1], 10)
+        playlistCount = parseInt(itemMatch[2], 10)
+      }
 
       const progress = parseProgress(line)
-      if (progress) win.webContents.send('download:progress', progress)
+      if (progress) {
+        win.webContents.send('download:progress', {
+          ...progress,
+          ...(playlistCount !== undefined ? { playlistIndex, playlistCount } : {}),
+        })
+      }
     }
   })
 
@@ -126,11 +152,21 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
 
   proc.on('close', (code) => {
     activeProcess = null
-    if (code === 0 && resolvedPath) {
-      win.webContents.send('download:done', { filePath: resolvedPath })
+
+    // User explicitly cancelled — don't report error, don't report done
+    if (isCancelling) {
+      isCancelling = false
+      return
+    }
+
+    if (code === 0 && resolvedPaths.length > 0) {
+      // Send one done event per completed track so each gets added to the library
+      for (const filePath of resolvedPaths) {
+        win.webContents.send('download:done', { filePath })
+      }
     } else if (code !== null) {
       const detail = stderrLines.length > 0
-        ? stderrLines[stderrLines.length - 1]   // last stderr line is usually the actual error
+        ? stderrLines[stderrLines.length - 1]
         : 'Check the URL or try again.'
       win.webContents.send('download:error', { message: detail })
     }
@@ -138,6 +174,7 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
 
   proc.on('error', (err) => {
     activeProcess = null
+    isCancelling = false
     win.webContents.send('download:error', {
       message: `Failed to start yt-dlp: ${err.message}`,
     })

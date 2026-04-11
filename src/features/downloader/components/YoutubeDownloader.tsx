@@ -29,6 +29,14 @@ function IconX() {
   )
 }
 
+function IconInfo() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm.93-9.412-1 4.705c-.07.34.029.533.304.533.194 0 .487-.07.686-.246l-.088.416c-.287.346-.92.598-1.465.598-.703 0-1.002-.422-.808-1.319l.738-3.468c.064-.293.006-.399-.287-.47l-.451-.081.082-.381 2.29-.287zM8 5.5a1 1 0 1 1 0-2 1 1 0 0 1 0 2z" />
+    </svg>
+  )
+}
+
 /* ── Dep warning badge ──────────────────────────────────────────────────── */
 
 function MissingDepsBanner({
@@ -92,6 +100,32 @@ function MissingDepsBanner({
   )
 }
 
+/* ── Playlist notice ────────────────────────────────────────────────────── */
+
+function PlaylistNotice() {
+  return (
+    <div className="flex items-start gap-2.5 rounded-lg border border-amber-900/40 bg-amber-950/20 px-4 py-3">
+      <span className="mt-px shrink-0 text-amber-500/80">
+        <IconInfo />
+      </span>
+      <p className="text-xs text-amber-200/70 leading-relaxed">
+        This looks like a playlist link — <span className="font-medium text-amber-200/90">all tracks will be downloaded</span> and added to your library. This may take a while.
+      </p>
+    </div>
+  )
+}
+
+/* ── Helpers ────────────────────────────────────────────────────────────── */
+
+function isPlaylistUrl(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return u.searchParams.has('list') || u.pathname.startsWith('/playlist')
+  } catch {
+    return false
+  }
+}
+
 /* ── Main component ─────────────────────────────────────────────────────── */
 
 export function YoutubeDownloader() {
@@ -122,6 +156,16 @@ export function YoutubeDownloader() {
     reset()
     setUrl('')
   }
+
+  const isPlaylist = isPlaylistUrl(url)
+
+  const downloadingLabel = state.playlistCount !== undefined
+    ? `Downloading track ${state.playlistIndex ?? '?'} of ${state.playlistCount}…`
+    : 'Downloading…'
+
+  const doneLabel = state.tracksAdded > 1
+    ? `${state.tracksAdded} tracks added to library`
+    : 'Added to library'
 
   return (
     <section className="space-y-6">
@@ -186,11 +230,14 @@ export function YoutubeDownloader() {
             )}
           </form>
 
+          {/* Playlist notice — shown while idle and URL looks like a playlist */}
+          {state.status === 'idle' && isPlaylist && <PlaylistNotice />}
+
           {/* Progress bar */}
           {state.status === 'downloading' && (
             <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-5 py-4 space-y-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="text-zinc-400 font-medium">Downloading…</span>
+                <span className="text-zinc-400 font-medium">{downloadingLabel}</span>
                 <span className="tabular-nums text-zinc-500">{state.percent.toFixed(1)}%</span>
               </div>
               <div className="relative h-[3px] rounded-full bg-zinc-800 overflow-hidden">
@@ -209,7 +256,7 @@ export function YoutubeDownloader() {
           {/* Done */}
           {state.status === 'done' && (
             <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/30 px-5 py-4 flex items-center justify-between">
-              <p className="text-sm text-emerald-400 font-medium">Added to library</p>
+              <p className="text-sm text-emerald-400 font-medium">{doneLabel}</p>
               <button
                 type="button"
                 onClick={handleReset}

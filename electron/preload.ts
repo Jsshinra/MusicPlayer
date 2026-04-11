@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { TrackMeta } from './library-handler'
 
 // Generic ipcRenderer (kept for compatibility)
@@ -31,6 +31,17 @@ contextBridge.exposeInMainWorld('electronStore', {
   },
   removeItem: (key: string): void => {
     ipcRenderer.sendSync('store:remove', key)
+  },
+})
+
+// File utilities — exposes webUtils.getPathForFile for drag-and-drop
+contextBridge.exposeInMainWorld('fileUtils', {
+  getPathForFile: (file: File): string => {
+    try {
+      return webUtils.getPathForFile(file)
+    } catch {
+      return ''
+    }
   },
 })
 

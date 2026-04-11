@@ -1,7 +1,7 @@
 import { app, dialog } from 'electron'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { basename, extname, join, resolve, sep } from 'node:path'
 import { parseFile } from 'music-metadata'
 
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'webm']
@@ -15,6 +15,56 @@ export interface TrackMeta {
   /** Absolute path to the cached artwork file on disk (persists across sessions) */
   artworkPath?: string
 }
+
+// ── Music app folder ──────────────────────────────────────────────────────────
+
+export function getMusicAppDir(): string {
+  const dir = join(app.getPath('music'), 'MusicApp')
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/**
+ * Returns true if filePath is already inside targetDir.
+ * Normalises to forward slashes for reliable cross-platform comparison.
+ */
+function isInsideDir(filePath: string, targetDir: string): boolean {
+  const norm = (p: string) => resolve(p).replace(/\\/g, '/').toLowerCase()
+  const file = norm(filePath)
+  const dir  = norm(targetDir)
+  return file.startsWith(dir.endsWith('/') ? dir : dir + '/')
+}
+
+/**
+ * Copies srcPath into targetDir and returns the destination path.
+ * If a file with the same name already exists at the destination,
+ * appends " (1)", " (2)", etc. to avoid overwriting.
+ * If srcPath is already inside targetDir, returns srcPath unchanged.
+ */
+function copyToMusicDir(srcPath: string): string {
+  const musicDir = getMusicAppDir()
+
+  if (isInsideDir(srcPath, musicDir)) {
+    return srcPath
+  }
+
+  const ext = extname(srcPath)
+  const base = basename(srcPath, ext)
+  let destPath = join(musicDir, basename(srcPath))
+
+  if (existsSync(destPath)) {
+    let i = 1
+    do {
+      destPath = join(musicDir, `${base} (${i})${ext}`)
+      i++
+    } while (existsSync(destPath))
+  }
+
+  copyFileSync(srcPath, destPath)
+  return destPath
+}
+
+// ── Artwork cache ─────────────────────────────────────────────────────────────
 
 function getArtworkCacheDir(): string {
   const dir = join(app.getPath('userData'), 'artwork-cache')
@@ -32,6 +82,8 @@ function cacheArtwork(trackPath: string, data: Buffer, mimeType: string): string
   return cachePath
 }
 
+// ── Metadata ──────────────────────────────────────────────────────────────────
+
 function titleFromPath(filePath: string): string {
   const fileName = filePath.split(/[\\/]/).pop() ?? filePath
   return fileName.replace(/\.[^/.]+$/, '').replace(/_/g, ' ').trim() || fileName
@@ -47,23 +99,35 @@ function cleanTitle(raw: string): string {
     .trim()
 }
 
+/**
+ * Copies the file to the MusicApp folder (if not already there),
+ * then reads its metadata and caches artwork.
+ */
 async function readMeta(filePath: string): Promise<TrackMeta> {
+  // Copy to music dir first — all library tracks live in the same folder
+  let targetPath = filePath
   try {
-    const { common, format } = await parseFile(filePath, { skipCovers: false, duration: true })
+    targetPath = copyToMusicDir(filePath)
+  } catch (err) {
+    console.warn('[library] copy failed, importing from original path:', err)
+  }
+
+  try {
+    const { common, format } = await parseFile(targetPath, { skipCovers: false, duration: true })
 
     let artworkPath: string | undefined
     const pic = common.picture?.[0]
     if (pic) {
       try {
-        artworkPath = cacheArtwork(filePath, Buffer.from(pic.data), pic.format)
+        artworkPath = cacheArtwork(targetPath, Buffer.from(pic.data), pic.format)
       } catch {
         // artwork cache write failed — continue without it
       }
     }
 
     return {
-      path: filePath,
-      title: cleanTitle(common.title?.trim() || titleFromPath(filePath)),
+      path: targetPath,
+      title: cleanTitle(common.title?.trim() || titleFromPath(targetPath)),
       artist: common.artist?.trim() || 'Unknown artist',
       album: common.album?.trim() || undefined,
       durationMs: format.duration ? Math.floor(format.duration * 1000) : 0,
@@ -71,8 +135,8 @@ async function readMeta(filePath: string): Promise<TrackMeta> {
     }
   } catch {
     return {
-      path: filePath,
-      title: cleanTitle(titleFromPath(filePath)),
+      path: targetPath,
+      title: cleanTitle(titleFromPath(targetPath)),
       artist: 'Unknown artist',
       durationMs: 0,
     }

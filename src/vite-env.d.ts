@@ -10,6 +10,9 @@ interface TrackMeta {
 }
 
 interface Window {
+  fileUtils: {
+    getPathForFile(file: File): string
+  }
   electronStore: {
     getItem(key: string): string | null
     setItem(key: string, value: string): void
@@ -24,7 +27,7 @@ interface Window {
     getMusicDir(): Promise<string>
     start(url: string, outputDir: string): void
     cancel(): void
-    onProgress(cb: (data: { percent: number; speed: string; eta: string }) => void): void
+    onProgress(cb: (data: { percent: number; speed: string; eta: string; playlistIndex?: number; playlistCount?: number }) => void): void
     onDone(cb: (data: { filePath: string }) => void): void
     onError(cb: (data: { message: string }) => void): void
     removeAllListeners(channel: 'download:progress' | 'download:done' | 'download:error'): void

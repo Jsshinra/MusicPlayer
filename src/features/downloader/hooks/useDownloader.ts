@@ -11,6 +11,12 @@ export interface DownloadState {
   speed: string
   eta: string
   errorMessage: string
+  /** For playlists: current track index (1-based) */
+  playlistIndex?: number
+  /** For playlists: total track count */
+  playlistCount?: number
+  /** How many tracks were successfully added to library */
+  tracksAdded: number
 }
 
 export function useDownloader(outputDir: string) {
@@ -23,6 +29,7 @@ export function useDownloader(outputDir: string) {
     speed: '',
     eta: '',
     errorMessage: '',
+    tracksAdded: 0,
   })
 
   const isMounted = useRef(true)
@@ -33,9 +40,17 @@ export function useDownloader(outputDir: string) {
 
   // Register listeners once
   useEffect(() => {
-    api.onProgress(({ percent, speed, eta }) => {
+    api.onProgress(({ percent, speed, eta, playlistIndex, playlistCount }) => {
       if (!isMounted.current) return
-      setState((s) => ({ ...s, status: 'downloading', percent, speed, eta }))
+      setState((s) => ({
+        ...s,
+        status: 'downloading',
+        percent,
+        speed,
+        eta,
+        playlistIndex,
+        playlistCount,
+      }))
     })
 
     api.onDone(async ({ filePath }) => {
@@ -60,7 +75,12 @@ export function useDownloader(outputDir: string) {
 
       // Only update UI state if still mounted
       if (isMounted.current) {
-        setState((s) => ({ ...s, status: 'done', percent: 100 }))
+        setState((s) => ({
+          ...s,
+          status: 'done',
+          percent: 100,
+          tracksAdded: s.tracksAdded + 1,
+        }))
       }
     })
 
@@ -77,19 +97,45 @@ export function useDownloader(outputDir: string) {
   }, [api, appendLibraryTracks])
 
   const start = useCallback((url: string) => {
-    setState({ status: 'downloading', percent: 0, speed: '', eta: '', errorMessage: '' })
+    setState({
+      status: 'downloading',
+      percent: 0,
+      speed: '',
+      eta: '',
+      errorMessage: '',
+      playlistIndex: undefined,
+      playlistCount: undefined,
+      tracksAdded: 0,
+    })
     api.start(url, outputDir)
   }, [api, outputDir])
 
   const cancel = useCallback(() => {
     api.cancel()
-    setState({ status: 'idle', percent: 0, speed: '', eta: '', errorMessage: '' })
+    setState({
+      status: 'idle',
+      percent: 0,
+      speed: '',
+      eta: '',
+      errorMessage: '',
+      playlistIndex: undefined,
+      playlistCount: undefined,
+      tracksAdded: 0,
+    })
   }, [api])
 
   const reset = useCallback(() => {
-    setState({ status: 'idle', percent: 0, speed: '', eta: '', errorMessage: '' })
+    setState({
+      status: 'idle',
+      percent: 0,
+      speed: '',
+      eta: '',
+      errorMessage: '',
+      playlistIndex: undefined,
+      playlistCount: undefined,
+      tracksAdded: 0,
+    })
   }, [])
 
   return { state, start, cancel, reset }
 }
-
