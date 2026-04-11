@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, protocol } from 'electron'
 import { join } from 'node:path'
 
 process.env.DIST = join(__dirname, '../dist')
@@ -14,6 +14,7 @@ function createWindow() {
       preload: join(__dirname, 'preload.js'),
       nodeIntegration: false,
       contextIsolation: true,
+      webSecurity: false, // permite cargar file:// desde el renderer
     },
   })
 
@@ -27,11 +28,26 @@ function createWindow() {
   }
 }
 
+// Registrar protocolo antes de que la app esté lista
+app.whenReady().then(() => {
+  // Manejador para carga de archivos locales
+  // Nota: registerFileProtocol es legacy, pero lo usamos como pide la solución sugerida
+  protocol.registerFileProtocol('file', (request, callback) => {
+    const url = request.url.replace('file:///', '')
+    const path = decodeURIComponent(url)
+    try {
+      return callback({ path })
+    } catch (error) {
+      console.error('Failed to register protocol', error)
+    }
+  })
+
+  createWindow()
+})
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
     win = null
   }
 })
-
-app.whenReady().then(createWindow)

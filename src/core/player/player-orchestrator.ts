@@ -100,6 +100,12 @@ export class PlayerOrchestrator {
     store.setProgressMs(progressMs);
     store.setDurationMs(durationMs);
 
+    // Registrar en recientes cuando cambia el track y está reproduciendo
+    const trackChanged = currentTrack !== null && previousTrack?.id !== currentTrack.id;
+    if (trackChanged && playbackState === "playing") {
+      store.addRecentTrack(currentTrack);
+    }
+
     await this.tryAutoplayNextOnTrackEnd(previousTrack, currentTrack, playbackState);
   }
 

@@ -1,7 +1,11 @@
 export function localPathToFileUri(localPath: string): string {
-  const normalizedPath = localPath.replace(/\\/g, "/");
-  const trimmedPath = normalizedPath.startsWith("/")
-    ? normalizedPath.slice(1)
-    : normalizedPath;
-  return `file:///${encodeURI(trimmedPath)}`;
+  const normalized = localPath.replace(/\\/g, "/");
+ 
+  // Windows: C:/Users/... → file:///C:/Users/...
+  if (/^[a-zA-Z]:\//.test(normalized)) {
+    return `file:///${encodeURI(normalized)}`;
+  }
+ 
+  // Mac/Linux: /home/... → file:///home/...
+  return `file://${encodeURI(normalized)}`;
 }

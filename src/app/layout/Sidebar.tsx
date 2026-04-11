@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import type { ActiveView } from "./AppLayout";
+import { useAppStore } from "../../app/store/useAppStore";
 
 function IconLibrary() {
   return (
@@ -12,6 +14,15 @@ function IconQueue() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
       <path d="M2 2.5a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11a.5.5 0 0 1-.5-.5zm0 4a.5.5 0 0 1 .5-.5h11a.5.5 0 0 1 0 1h-11A.5.5 0 0 1 2 6.5zm0 4a.5.5 0 0 1 .5-.5H8a.5.5 0 0 1 0 1H2.5a.5.5 0 0 1-.5-.5zm9 .146 3.5 2-3.5 2v-4z" />
+    </svg>
+  );
+}
+
+function IconClock() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z" />
+      <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z" />
     </svg>
   );
 }
@@ -30,15 +41,18 @@ function IconLogoMark() {
 interface NavItemProps {
   icon: ReactNode;
   label: string;
+  badge?: number;
   active?: boolean;
   disabled?: boolean;
+  onClick?: () => void;
 }
 
-function NavItem({ icon, label, active = false, disabled = false }: NavItemProps) {
+function NavItem({ icon, label, badge, active = false, disabled = false, onClick }: NavItemProps) {
   return (
     <div
       role="button"
       aria-current={active ? "page" : undefined}
+      onClick={disabled ? undefined : onClick}
       className={[
         "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors duration-100 select-none",
         active
@@ -56,20 +70,30 @@ function NavItem({ icon, label, active = false, disabled = false }: NavItemProps
       >
         {icon}
       </span>
-
-      <span className="font-medium tracking-tight">{label}</span>
-
-      {active && (
+      <span className="font-medium tracking-tight flex-1">{label}</span>
+      {badge !== undefined && badge > 0 && (
+        <span className="text-[10px] font-medium tabular-nums text-zinc-600 bg-zinc-900 px-1.5 py-0.5 rounded-full">
+          {badge}
+        </span>
+      )}
+      {active && !badge && (
         <span className="ml-auto h-1.5 w-1.5 rounded-full bg-zinc-500" />
       )}
     </div>
   );
 }
 
-export function Sidebar() {
+interface SidebarProps {
+  activeView: ActiveView;
+  onViewChange: (view: ActiveView) => void;
+}
+
+export function Sidebar({ activeView, onViewChange }: SidebarProps) {
+  const recentCount = useAppStore((s) => s.recentTracks.length);
+  const libraryCount = useAppStore((s) => s.libraryTracks.length);
+
   return (
     <aside className="relative z-10 hidden w-64 shrink-0 flex-col rounded-xl border border-zinc-800/60 bg-black/50 backdrop-blur-md md:flex">
-
       {/* Header */}
       <div className="px-5 pt-7 pb-6">
         <div className="flex items-center gap-3">
@@ -95,8 +119,25 @@ export function Sidebar() {
         <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
           Browse
         </p>
-        <NavItem icon={<IconLibrary />} label="Library" active />
-        <NavItem icon={<IconQueue />} label="Queue" disabled />
+        <NavItem
+          icon={<IconLibrary />}
+          label="Library"
+          badge={libraryCount > 0 ? libraryCount : undefined}
+          active={activeView === "library"}
+          onClick={() => onViewChange("library")}
+        />
+        <NavItem
+          icon={<IconQueue />}
+          label="Queue"
+          disabled
+        />
+        <NavItem
+          icon={<IconClock />}
+          label="Recently played"
+          badge={recentCount > 0 ? recentCount : undefined}
+          active={activeView === "recents"}
+          onClick={() => onViewChange("recents")}
+        />
       </nav>
 
       {/* Footer */}
@@ -105,7 +146,6 @@ export function Sidebar() {
           v0.1.0 &mdash; alpha
         </p>
       </div>
-
     </aside>
   );
 }
