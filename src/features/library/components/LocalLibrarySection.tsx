@@ -58,6 +58,7 @@ interface TrackRowProps {
   playbackState: string;
   onPlay: (track: Track) => void;
   onRemove: (track: Track) => void;
+  onAddToQueue: (track: Track) => void;
 }
 
 function TrackRow({
@@ -67,6 +68,7 @@ function TrackRow({
   playbackState,
   onPlay,
   onRemove,
+  onAddToQueue,
 }: TrackRowProps) {
   const isPlaying = isCurrentTrack && playbackState === "playing";
 
@@ -125,15 +127,25 @@ function TrackRow({
           </span>
         )}
 
-        {/* Remove button — visible only on hover */}
-        <button
-          type="button"
-          aria-label={`Remove ${track.title}`}
-          onClick={() => onRemove(track)}
-          className="shrink-0 text-zinc-700 opacity-0 absolute right-3 transition-opacity duration-100 hover:text-zinc-300 group-hover:opacity-100"
-        >
-          <IconRemove />
-        </button>
+        {/* Action buttons — visible only on hover */}
+        <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-100">
+          <button
+            type="button"
+            aria-label={`Add ${track.title} to queue`}
+            onClick={() => onAddToQueue(track)}
+            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-zinc-700 hover:text-white transition-colors"
+          >
+            <IconAdd />
+          </button>
+          <button
+            type="button"
+            aria-label={`Remove ${track.title}`}
+            onClick={() => onRemove(track)}
+            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-zinc-700 hover:text-white transition-colors"
+          >
+            <IconRemove />
+          </button>
+        </div>
       </div>
     </li>
   );
@@ -187,6 +199,7 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
 export function LocalLibrarySection() {
   const currentTrack = useAppStore((s) => s.currentTrack);
   const playbackState = useAppStore((s) => s.playbackState);
+  const appendToQueue = useAppStore((s) => s.appendToQueue);
   const { tracks, pickAndImport, importDroppedFiles, playTrackFromLibrary, removeTrackFromLibrary } =
     useLocalLibrary();
 
@@ -335,6 +348,7 @@ export function LocalLibrarySection() {
               playbackState={playbackState}
               onPlay={(t) => void playTrackFromLibrary(t)}
               onRemove={(t) => void removeTrackFromLibrary(t)}
+              onAddToQueue={(t) => appendToQueue(t)}
             />
           ))}
         </ul>

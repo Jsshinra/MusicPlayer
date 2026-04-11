@@ -29,6 +29,7 @@ interface AppState {
   setLibraryTracks: (tracks: Track[]) => void;
   appendLibraryTracks: (tracks: Track[]) => void;
   setQueue: (queue: Track[]) => void;
+  appendToQueue: (track: Track) => void;
   setCurrentQueueIndex: (index: number) => void;
   setProgressMs: (progressMs: number) => void;
   setDurationMs: (durationMs: number) => void;
@@ -77,6 +78,8 @@ export const useAppStore = create<AppState>()(
           return { libraryTracks: [...state.libraryTracks, ...newTracks] };
         }),
       setQueue: (queue) => set({ queue }),
+      appendToQueue: (track) =>
+        set((state) => ({ queue: [...state.queue, track] })),
       setCurrentQueueIndex: (currentQueueIndex) => set({ currentQueueIndex }),
       setProgressMs: (progressMs) => set({ progressMs }),
       setDurationMs: (durationMs) => set({ durationMs }),
@@ -107,23 +110,31 @@ export const useAppStore = create<AppState>()(
         removeItem: (name: string) => window.electronStore.removeItem(name),
       })),
       partialize: (state) => {
+        const stripArtwork = ({ artworkUrl: _, ...track }: Track) => ({
+          ...track,
+          uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
+        });
+
         const persistedLibrary = state.libraryTracks
           .filter((track) => Boolean(track.localPath))
-          .map(({ artworkUrl: _, ...track }) => ({
-            ...track,
-            uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
-          }));
+          .map(stripArtwork);
 
         const persistedRecents = state.recentTracks
           .filter((track) => Boolean(track.localPath))
-          .map(({ artworkUrl: _, ...track }) => ({
-            ...track,
-            uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
-          }));
- 
+          .map(stripArtwork);
+
+        const persistedQueue = state.queue.map(stripArtwork);
+
+        const persistedCurrentTrack = state.currentTrack
+          ? stripArtwork(state.currentTrack)
+          : null;
+
         return {
           libraryTracks: persistedLibrary,
           recentTracks: persistedRecents,
+          queue: persistedQueue,
+          currentQueueIndex: state.currentQueueIndex,
+          currentTrack: persistedCurrentTrack,
           volume: state.volume,
           searchQuery: state.searchQuery,
           shuffleEnabled: state.shuffleEnabled,
@@ -150,6 +161,7 @@ export const useAppStore = create<AppState>()(
 
           const rawLibrary = typedPersisted.libraryTracks;
           const rawRecents = typedPersisted.recentTracks;
+          const rawQueue = typedPersisted.queue;
 
           const persistedLibrary = Array.isArray(rawLibrary)
             ? rawLibrary.map(rehydrateTrack)
@@ -157,15 +169,21 @@ export const useAppStore = create<AppState>()(
           const persistedRecents = Array.isArray(rawRecents)
             ? rawRecents.map(rehydrateTrack)
             : [];
+          const persistedQueue = Array.isArray(rawQueue)
+            ? rawQueue.map(rehydrateTrack)
+            : [];
+          const persistedCurrentTrack = typedPersisted.currentTrack
+            ? rehydrateTrack(typedPersisted.currentTrack)
+            : null;
 
           return {
             ...currentState,
             ...typedPersisted,
             libraryTracks: persistedLibrary,
             recentTracks: persistedRecents,
-            queue: [],
-            currentQueueIndex: -1,
-            currentTrack: null,
+            queue: persistedQueue,
+            currentQueueIndex: typedPersisted.currentQueueIndex ?? -1,
+            currentTrack: persistedCurrentTrack,
             playbackState: "idle",
             progressMs: 0,
             durationMs: 0,

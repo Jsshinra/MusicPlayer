@@ -137,7 +137,8 @@ export function Sidebar({ activeView, onViewChange }: SidebarProps) {
         <NavItem
           icon={<IconQueue />}
           label="Queue"
-          disabled
+          active={activeView === "queue"}
+          onClick={() => onViewChange("queue")}
         />
         <NavItem
           icon={<IconClock />}
