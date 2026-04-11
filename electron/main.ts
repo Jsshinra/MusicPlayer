@@ -1,6 +1,6 @@
 import { app, BrowserWindow, ipcMain, protocol } from 'electron'
 import { join } from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import {
   startDownload,
   cancelDownload,
@@ -12,6 +12,50 @@ process.env.DIST = join(__dirname, '../dist')
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST!, '../public')
 
 let win: BrowserWindow | null = null
+
+// ── Synchronous file-based store ──────────────────────────────────────────────
+// Called lazily so app.getPath('userData') is always ready
+function getStoreFile(): string {
+  return join(app.getPath('userData'), 'app-store.json')
+}
+
+function readStoreSync(): Record<string, string> {
+  try {
+    return JSON.parse(readFileSync(getStoreFile(), 'utf8')) as Record<string, string>
+  } catch {
+    return {}
+  }
+}
+
+function writeStoreSync(data: Record<string, string>): void {
+  try {
+    mkdirSync(app.getPath('userData'), { recursive: true })
+    writeFileSync(getStoreFile(), JSON.stringify(data), 'utf8')
+  } catch (err) {
+    console.error('[store] write failed:', err)
+  }
+}
+
+// Synchronous IPC — renderer calls sendSync, main sets event.returnValue
+ipcMain.on('store:get', (event, key: string) => {
+  event.returnValue = readStoreSync()[key] ?? null
+})
+
+ipcMain.on('store:set', (event, key: string, value: string) => {
+  const store = readStoreSync()
+  store[key] = value
+  writeStoreSync(store)
+  event.returnValue = null
+})
+
+ipcMain.on('store:remove', (event, key: string) => {
+  const store = readStoreSync()
+  delete store[key]
+  writeStoreSync(store)
+  event.returnValue = null
+})
+
+// ── Window ────────────────────────────────────────────────────────────────────
 
 function createWindow() {
   win = new BrowserWindow({
@@ -32,7 +76,7 @@ function createWindow() {
   }
 }
 
-// ── IPC handlers ─────────────────────────────────────────────────────────────
+// ── Library & download IPC handlers ──────────────────────────────────────────
 
 ipcMain.handle('library:pick-files', () => pickAndImportFiles())
 ipcMain.handle('library:import-from-path', (_e, filePath: string) => importFromPath(filePath))
@@ -45,7 +89,6 @@ ipcMain.handle('download:get-music-dir', () =>
 
 ipcMain.on('download:start', (_event, { url, outputDir }: { url: string; outputDir: string }) => {
   if (!win) return
-  // Ensure output directory exists
   try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
   startDownload({ url, outputDir }, win)
 })

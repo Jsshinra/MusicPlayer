@@ -9,6 +9,11 @@ interface TrackMeta {
 }
 
 interface Window {
+  electronStore: {
+    getItem(key: string): string | null
+    setItem(key: string, value: string): void
+    removeItem(key: string): void
+  }
   libraryAPI: {
     pickFiles(): Promise<TrackMeta[]>
     importFromPath(filePath: string): Promise<TrackMeta>

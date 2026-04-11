@@ -21,6 +21,19 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   },
 })
 
+// Synchronous file-based store — not tied to dev server port/origin
+// Uses ipcRenderer.sendSync so reads/writes are guaranteed before JS continues
+contextBridge.exposeInMainWorld('electronStore', {
+  getItem: (key: string): string | null =>
+    ipcRenderer.sendSync('store:get', key) as string | null,
+  setItem: (key: string, value: string): void => {
+    ipcRenderer.sendSync('store:set', key, value)
+  },
+  removeItem: (key: string): void => {
+    ipcRenderer.sendSync('store:remove', key)
+  },
+})
+
 // Library API
 contextBridge.exposeInMainWorld('libraryAPI', {
   pickFiles: (): Promise<TrackMeta[]> => ipcRenderer.invoke('library:pick-files'),

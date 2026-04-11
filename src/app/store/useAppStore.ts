@@ -101,7 +101,11 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "music-player-store",
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => ({
+        getItem: (name: string) => window.electronStore.getItem(name),
+        setItem: (name: string, value: string) => window.electronStore.setItem(name, value),
+        removeItem: (name: string) => window.electronStore.removeItem(name),
+      })),
       partialize: (state) => {
         const persistedLibrary = state.libraryTracks
           .filter((track) => Boolean(track.localPath))
