@@ -12,3 +12,11 @@ export interface Track {
   uri: string;
   localPath?: string;
 }
+
+export interface Playlist {
+  id: string;
+  name: string;
+  trackIds: string[];
+  coverPath?: string;
+  createdAt: number;
+}

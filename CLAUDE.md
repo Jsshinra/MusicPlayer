@@ -36,9 +36,14 @@ src/
     downloader/
       components/    — YoutubeDownloader.tsx
       hooks/         — useDownloader.ts, useDepsCheck.ts
+    playlists/
+      components/    — CreatePlaylistModal.tsx, PlaylistDetailView.tsx
+  providers/local/   — local-provider.ts (HTMLAudioElement-based), register-local-provider.ts
+    playlists/
+      components/    — CreatePlaylistModal.tsx, PlaylistDetailView.tsx
   providers/local/   — local-provider.ts (HTMLAudioElement-based), register-local-provider.ts
   shared/
-    types/music.ts   — Track, SourceType, PlaybackState
+    types/music.ts   — Track, SourceType, PlaybackState, Playlist
     utils/           — format-time.ts, local-file-uri.ts
 ```
 
@@ -48,6 +53,7 @@ src/
 | `window.electronStore` | `getItem`, `setItem`, `removeItem` (sync IPC) |
 | `window.fileUtils` | `getPathForFile(file)` — wraps `webUtils.getPathForFile` for drag & drop |
 | `window.libraryAPI` | `pickFiles()`, `importFromPath(path)` |
+| `window.playlistAPI` | `pickCover()` — opens image file dialog, copies to `userData/playlist-covers/`, returns absolute path or null |
 | `window.downloadAPI` | `checkDeps()`, `getMusicDir()`, `start(url, dir)`, `cancel()`, `onProgress`, `onDone`, `onError`, `removeAllListeners` |
 
 ## Music file storage
@@ -89,10 +95,32 @@ Blob URLs and `data:` URIs are stripped at persist time (only `file://` URIs are
 
 `appendLibraryTracks` deduplicates by both `id` and `localPath`.
 
+**Persisted slices:** `libraryTracks`, `recentTracks`, `queue`, `playlists`, `currentQueueIndex`, `currentTrack`, `volume`, `searchQuery`, `shuffleEnabled`, `repeatMode`. Playback state (`playbackState`, `progressMs`, `durationMs`) is NOT persisted — always resets to idle on launch.
+
 ## Player architecture
 `PlayerOrchestrator` (singleton) manages one active `MusicProvider` at a time. A sync loop polls the provider every 250ms to keep the store in sync with actual playback state. Autoplay-on-track-end, repeat (off/one/all), and shuffle are handled in the orchestrator.
 
 Currently only `local` provider is implemented (uses `HTMLAudioElement`).
+
+## Playlists system
+- `Playlist` type: `{ id, name, trackIds: string[], coverPath?: string, createdAt: number }`
+- `trackIds` stores `Track.id` values. Tracks deleted from the library are silently filtered out when rendering a playlist (not auto-removed from `trackIds`).
+- Cover images are copied to `userData/playlist-covers/` via `pickAndSavePlaylistCover()` in `library-handler.ts`. The IPC handler is `playlist:pick-cover`. If the user picks a cover then cancels the create modal, the copied file is orphaned (acceptable tradeoff for simplicity).
+- `CreatePlaylistModal` — rendered at `AppLayout` level (above Sidebar), triggered by the `+` button in the sidebar's Playlists section. Lets you pick a cover, set a name, and select songs from the library with checkboxes.
+- `PlaylistDetailView` — shows cover (click to change), name, "Play all", "Delete playlist", and a track list where each row has "Add to queue" and "Remove from playlist" actions.
+- Navigation: `ActiveView` includes `"playlist-detail"`. `AppLayout` holds `activePlaylistId: string | null` alongside `activeView`. Clicking a playlist in the sidebar sets both. Back button in detail view returns to `"library"`.
+- The Sidebar's nav section is `overflow-y-auto` so it scrolls if there are many playlists.
+- Store actions: `createPlaylist(name, trackIds, coverPath?)`, `updatePlaylist(id, updates)`, `deletePlaylist(id)`.
+
+## UI conventions
+- **Color palette:** black/zinc. Backgrounds `bg-zinc-900` / `bg-zinc-800`, borders `border-zinc-800` / `border-zinc-700`, text `text-white` / `text-zinc-200` / `text-zinc-500` / `text-zinc-600`. Interactive elements use `hover:bg-zinc-800` or `hover:text-white`.
+- **Section headers:** `text-[10px] font-medium uppercase tracking-widest text-zinc-600`
+- **Primary action buttons** (e.g. Create, Play all): white bg, black text — `bg-white text-black hover:bg-zinc-200`
+- **Secondary/ghost buttons:** zinc border + zinc text — `border-zinc-800 text-zinc-500 hover:border-zinc-600 hover:text-white`
+- **Modals:** `fixed inset-0 z-50 bg-black/70 backdrop-blur-sm`, card `bg-zinc-900 border border-zinc-800 rounded-2xl max-h-[90vh]`. Click outside to close.
+- **Track rows:** `group relative`, actions hidden by default shown with `group-hover:opacity-100`. Index number hidden on hover in favour of play icon.
+- `file://` URIs for local assets always go through `localPathToFileUri()` in `src/shared/utils/local-file-uri.ts` — handles Windows drive letter prefix (`file:///C:/...`).
+- `formatMsToClock` in `src/shared/utils/format-time.ts` for durations.
 
 ## Known quirks / decisions to remember
 - **No `--restrict-filenames`** in yt-dlp — removing it was intentional to allow Unicode titles. If re-added, the filename-based download detection still works (dir diff approach is encoding-agnostic).
@@ -100,6 +128,8 @@ Currently only `local` provider is implemented (uses `HTMLAudioElement`).
 - The `local-library-mapper.ts` renderer fallback and `library-handler.ts` must stay in sync — both define their own `cleanTitle`. If you update one, update the other.
 - `webSecurity: false` is set on the BrowserWindow to allow `file://` URIs in the renderer without CORS issues.
 - The store uses a custom sync `electronStore` (not `localStorage`) because the app runs from a `file://` origin where `localStorage` can be unreliable across reloads in packaged Electron.
+- `YoutubeDownloader` is always mounted in AppLayout (hidden via `display:none` when not active) so its `download:done` IPC listener survives view changes. Don't move it to conditional rendering.
+- Playlist `trackIds` intentionally keeps IDs of deleted library tracks — they're filtered at render time, not at deletion time. Don't "clean up" trackIds on library track removal without thinking through the UX.
 
 ## Dev commands
 ```bash

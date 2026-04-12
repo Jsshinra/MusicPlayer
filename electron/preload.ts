@@ -51,6 +51,11 @@ contextBridge.exposeInMainWorld('libraryAPI', {
   importFromPath: (filePath: string): Promise<TrackMeta> => ipcRenderer.invoke('library:import-from-path', filePath),
 })
 
+// Playlist API
+contextBridge.exposeInMainWorld('playlistAPI', {
+  pickCover: (): Promise<string | null> => ipcRenderer.invoke('playlist:pick-cover'),
+})
+
 // Typed download API
 contextBridge.exposeInMainWorld('downloadAPI', {
   checkDeps: (): Promise<{ ytdlp: boolean; ffmpeg: boolean }> =>

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { SourceType, PlaybackState, Track } from "../../shared/types/music";
+import { SourceType, PlaybackState, Track, Playlist } from "../../shared/types/music";
 import { localPathToFileUri } from "../../shared/utils/local-file-uri";
  
 const MAX_RECENT_TRACKS = 20;
@@ -33,6 +33,7 @@ interface AppState {
   searchQuery: string;
   shuffleEnabled: boolean;
   repeatMode: RepeatMode;
+  playlists: Playlist[];
 
   setSource: (source: SourceType) => void;
   setPlaybackState: (state: PlaybackState) => void;
@@ -51,6 +52,9 @@ interface AppState {
   setSearchQuery: (query: string) => void;
   setShuffleEnabled: (enabled: boolean) => void;
   setRepeatMode: (mode: RepeatMode) => void;
+  createPlaylist: (name: string, trackIds: string[], coverPath?: string) => void;
+  updatePlaylist: (id: string, updates: Partial<Pick<Playlist, 'name' | 'trackIds' | 'coverPath'>>) => void;
+  deletePlaylist: (id: string) => void;
 }
  
 export const useAppStore = create<AppState>()(
@@ -70,6 +74,7 @@ export const useAppStore = create<AppState>()(
       searchQuery: "",
       shuffleEnabled: false,
       repeatMode: "off" as RepeatMode,
+      playlists: [],
  
       setSource: (source) => set({ source }),
       setPlaybackState: (playbackState) => set({ playbackState }),
@@ -112,6 +117,22 @@ export const useAppStore = create<AppState>()(
 
       setShuffleEnabled: (shuffleEnabled) => set({ shuffleEnabled }),
       setRepeatMode: (repeatMode) => set({ repeatMode }),
+
+      createPlaylist: (name, trackIds, coverPath) =>
+        set((state) => ({
+          playlists: [
+            ...state.playlists,
+            { id: crypto.randomUUID(), name, trackIds, coverPath, createdAt: Date.now() },
+          ],
+        })),
+
+      updatePlaylist: (id, updates) =>
+        set((state) => ({
+          playlists: state.playlists.map((p) => (p.id === id ? { ...p, ...updates } : p)),
+        })),
+
+      deletePlaylist: (id) =>
+        set((state) => ({ playlists: state.playlists.filter((p) => p.id !== id) })),
     }),
     {
       name: "music-player-store",
@@ -153,6 +174,7 @@ export const useAppStore = create<AppState>()(
           searchQuery: state.searchQuery,
           shuffleEnabled: state.shuffleEnabled,
           repeatMode: state.repeatMode,
+          playlists: state.playlists,
         };
       },
       merge: (persistedState, currentState) => {
@@ -191,6 +213,11 @@ export const useAppStore = create<AppState>()(
             ? rehydrateTrack(typedPersisted.currentTrack)
             : null;
 
+          const rawPlaylists = typedPersisted.playlists
+          const persistedPlaylists: Playlist[] = Array.isArray(rawPlaylists)
+            ? (rawPlaylists as Playlist[])
+            : []
+
           return {
             ...currentState,
             ...typedPersisted,
@@ -199,6 +226,7 @@ export const useAppStore = create<AppState>()(
             queue: persistedQueue,
             currentQueueIndex: typedPersisted.currentQueueIndex ?? -1,
             currentTrack: persistedCurrentTrack,
+            playlists: persistedPlaylists,
             playbackState: "idle",
             progressMs: 0,
             durationMs: 0,

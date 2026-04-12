@@ -22,6 +22,9 @@ interface Window {
     pickFiles(): Promise<TrackMeta[]>
     importFromPath(filePath: string): Promise<TrackMeta>
   }
+  playlistAPI: {
+    pickCover(): Promise<string | null>
+  }
   downloadAPI: {
     checkDeps(): Promise<{ ytdlp: boolean; ffmpeg: boolean }>
     getMusicDir(): Promise<string>

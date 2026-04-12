@@ -6,7 +6,7 @@ import {
   cancelDownload,
   checkDependencies,
 } from './downloader'
-import { pickAndImportFiles, importFromPath } from './library-handler'
+import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover } from './library-handler'
 
 process.env.DIST = join(__dirname, '../dist')
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST!, '../public')
@@ -80,6 +80,7 @@ function createWindow() {
 
 ipcMain.handle('library:pick-files', () => pickAndImportFiles())
 ipcMain.handle('library:import-from-path', (_e, filePath: string) => importFromPath(filePath))
+ipcMain.handle('playlist:pick-cover', () => pickAndSavePlaylistCover())
 
 ipcMain.handle('download:check-deps', () => checkDependencies())
 

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ActiveView } from "./AppLayout";
 import { useAppStore } from "../../app/store/useAppStore";
+import { localPathToFileUri } from "../../shared/utils/local-file-uri";
 
 function IconLibrary() {
   return (
@@ -46,6 +47,16 @@ function IconLogoMark() {
   );
 }
 
+function IconMusic() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13c0-1.104 1.12-2 2.5-2s2.5.896 2.5 2zm9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2 1.12-2 2.5-2 2.5.895 2.5 2z"/>
+      <path fillRule="evenodd" d="M14 11V2h1v9h-1zM6 3v10H5V3h1z"/>
+      <path d="M5 2.905a1 1 0 0 1 .9-.995l8-.8a1 1 0 0 1 1.1.995V3L5 4V2.905z"/>
+    </svg>
+  );
+}
+
 interface NavItemProps {
   icon: ReactNode;
   label: string;
@@ -70,12 +81,7 @@ function NavItem({ icon, label, badge, active = false, disabled = false, onClick
             : "cursor-pointer text-zinc-500 hover:text-zinc-300",
       ].join(" ")}
     >
-      <span
-        className={[
-          "shrink-0 transition-colors duration-100",
-          active ? "text-zinc-300" : "text-zinc-700",
-        ].join(" ")}
-      >
+      <span className={["shrink-0 transition-colors duration-100", active ? "text-zinc-300" : "text-zinc-700"].join(" ")}>
         {icon}
       </span>
       <span className="font-medium tracking-tight flex-1">{label}</span>
@@ -94,16 +100,20 @@ function NavItem({ icon, label, badge, active = false, disabled = false, onClick
 interface SidebarProps {
   activeView: ActiveView;
   onViewChange: (view: ActiveView) => void;
+  activePlaylistId: string | null;
+  onPlaylistSelect: (id: string) => void;
+  onCreatePlaylist: () => void;
 }
 
-export function Sidebar({ activeView, onViewChange }: SidebarProps) {
+export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylistSelect, onCreatePlaylist }: SidebarProps) {
   const recentCount = useAppStore((s) => s.recentTracks.length);
   const libraryCount = useAppStore((s) => s.libraryTracks.length);
+  const playlists = useAppStore((s) => s.playlists);
 
   return (
     <aside className="relative z-10 hidden w-64 shrink-0 flex-col rounded-xl border border-zinc-800/60 bg-black/50 backdrop-blur-md md:flex">
       {/* Header */}
-      <div className="px-5 pt-7 pb-6">
+      <div className="px-5 pt-7 pb-6 shrink-0">
         <div className="flex items-center gap-3">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-800 bg-zinc-900">
             <IconLogoMark />
@@ -120,43 +130,106 @@ export function Sidebar({ activeView, onViewChange }: SidebarProps) {
       </div>
 
       {/* Divider */}
-      <div className="mx-5 border-t border-zinc-800/60" />
+      <div className="mx-5 border-t border-zinc-800/60 shrink-0" />
 
-      {/* Navigation */}
-      <nav className="flex-1 px-3 pt-5 pb-4 space-y-0.5">
+      {/* Navigation — scrollable so many playlists don't overflow */}
+      <nav className="flex-1 overflow-y-auto px-3 pt-5 pb-4">
+        {/* Browse section */}
         <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
           Browse
         </p>
-        <NavItem
-          icon={<IconLibrary />}
-          label="Library"
-          badge={libraryCount > 0 ? libraryCount : undefined}
-          active={activeView === "library"}
-          onClick={() => onViewChange("library")}
-        />
-        <NavItem
-          icon={<IconQueue />}
-          label="Queue"
-          active={activeView === "queue"}
-          onClick={() => onViewChange("queue")}
-        />
-        <NavItem
-          icon={<IconClock />}
-          label="Recently played"
-          badge={recentCount > 0 ? recentCount : undefined}
-          active={activeView === "recents"}
-          onClick={() => onViewChange("recents")}
-        />
-        <NavItem
-          icon={<IconDownload />}
-          label="YouTube Download"
-          active={activeView === "download"}
-          onClick={() => onViewChange("download")}
-        />
+        <div className="space-y-0.5">
+          <NavItem
+            icon={<IconLibrary />}
+            label="Library"
+            badge={libraryCount > 0 ? libraryCount : undefined}
+            active={activeView === "library"}
+            onClick={() => onViewChange("library")}
+          />
+          <NavItem
+            icon={<IconQueue />}
+            label="Queue"
+            active={activeView === "queue"}
+            onClick={() => onViewChange("queue")}
+          />
+          <NavItem
+            icon={<IconClock />}
+            label="Recently played"
+            badge={recentCount > 0 ? recentCount : undefined}
+            active={activeView === "recents"}
+            onClick={() => onViewChange("recents")}
+          />
+          <NavItem
+            icon={<IconDownload />}
+            label="YouTube Download"
+            active={activeView === "download"}
+            onClick={() => onViewChange("download")}
+          />
+        </div>
+
+        {/* Playlists section */}
+        <div className="mt-5">
+          <div className="flex items-center justify-between px-3 mb-2">
+            <p className="text-[10px] font-medium uppercase tracking-widest text-zinc-700">
+              Playlists
+            </p>
+            <button
+              onClick={onCreatePlaylist}
+              aria-label="Create playlist"
+              className="flex h-5 w-5 items-center justify-center rounded text-zinc-600 hover:text-zinc-300 hover:bg-zinc-800 transition-colors"
+            >
+              <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8 1.5a.5.5 0 0 1 .5.5v5.5H14a.5.5 0 0 1 0 1H8.5V14a.5.5 0 0 1-1 0V8.5H2a.5.5 0 0 1 0-1h5.5V2a.5.5 0 0 1 .5-.5z" />
+              </svg>
+            </button>
+          </div>
+
+          {playlists.length === 0 ? (
+            <p className="px-3 text-[11px] text-zinc-700 italic">No playlists yet</p>
+          ) : (
+            <div className="space-y-0.5">
+              {playlists.map((pl) => {
+                const isActive = activeView === "playlist-detail" && activePlaylistId === pl.id;
+                return (
+                  <div
+                    key={pl.id}
+                    role="button"
+                    onClick={() => onPlaylistSelect(pl.id)}
+                    className={[
+                      "flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors duration-100 select-none cursor-pointer",
+                      isActive ? "bg-zinc-900 text-white" : "text-zinc-500 hover:text-zinc-300",
+                    ].join(" ")}
+                  >
+                    {/* Mini cover */}
+                    <div className="h-6 w-6 shrink-0 rounded overflow-hidden bg-zinc-800 flex items-center justify-center">
+                      {pl.coverPath ? (
+                        <img
+                          src={localPathToFileUri(pl.coverPath)}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="text-zinc-600">
+                          <IconMusic />
+                        </span>
+                      )}
+                    </div>
+
+                    <span className="font-medium tracking-tight flex-1 truncate">{pl.name}</span>
+
+                    {isActive && (
+                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-zinc-500 shrink-0" />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </nav>
 
       {/* Footer */}
-      <div className="px-5 pb-6 pt-4 border-t border-zinc-800/40">
+      <div className="px-5 pb-6 pt-4 border-t border-zinc-800/40 shrink-0">
         <p className="text-[10px] text-zinc-700 tracking-wide">
           v0.1.0 &mdash; alpha
         </p>

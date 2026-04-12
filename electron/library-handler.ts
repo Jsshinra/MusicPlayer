@@ -1,7 +1,7 @@
 import { app, dialog } from 'electron'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { basename, extname, join, resolve, sep } from 'node:path'
+import { basename, extname, join, resolve } from 'node:path'
 import { parseFile } from 'music-metadata'
 
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'webm']
@@ -160,4 +160,25 @@ export async function pickAndImportFiles(): Promise<TrackMeta[]> {
   if (canceled || filePaths.length === 0) return []
 
   return Promise.all(filePaths.map(readMeta))
+}
+
+// ── Playlist covers ───────────────────────────────────────────────────────────
+
+export async function pickAndSavePlaylistCover(): Promise<string | null> {
+  const { filePaths, canceled } = await dialog.showOpenDialog({
+    title: 'Choose cover image',
+    properties: ['openFile'],
+    filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif'] }],
+  })
+
+  if (canceled || filePaths.length === 0) return null
+
+  const coversDir = join(app.getPath('userData'), 'playlist-covers')
+  mkdirSync(coversDir, { recursive: true })
+
+  const ext = extname(filePaths[0])
+  const hash = createHash('sha1').update(filePaths[0] + Date.now().toString()).digest('hex')
+  const destPath = join(coversDir, `${hash}${ext}`)
+  copyFileSync(filePaths[0], destPath)
+  return destPath
 }
