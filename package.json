@@ -1,5 +1,5 @@
 {
-  "name": "prueba-app",
+  "name": "lumen",
   "version": "1.0.0",
   "description": "",
   "main": "dist-electron/main.js",
@@ -39,8 +39,8 @@
     "vite-plugin-electron-renderer": "^0.14.6"
   },
   "build": {
-    "appId": "com.musicplayer.app",
-    "productName": "MusicPlayer",
+    "appId": "com.lumen.app",
+    "productName": "Lumen",
     "directories": {
       "output": "release"
     },
