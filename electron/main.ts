@@ -68,6 +68,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1024,
     height: 768,
+    icon: join(__dirname, '../build/icon.ico'),
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
       nodeIntegration: false,
