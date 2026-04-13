@@ -120,7 +120,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
           </div>
           <div>
             <h1 className="text-sm font-semibold tracking-tight text-white leading-none">
-              MusicApp
+              Lumen
             </h1>
             <p className="mt-0.5 text-[11px] text-zinc-600 leading-none">
               Local Player
