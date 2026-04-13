@@ -31,6 +31,11 @@ interface Window {
   libraryAPI: {
     pickFiles(): Promise<TrackMeta[]>
     importFromPath(filePath: string): Promise<TrackMeta>
+    checkPaths(paths: string[]): Promise<string[]>
+    deleteFile(filePath: string): Promise<void>
+    scanMusicDir(): Promise<string[]>
+    onFileDeleted(cb: (data: { filePath: string }) => void): void
+    removeFileDeletedListener(): void
   }
   playlistAPI: {
     pickCover(): Promise<string | null>

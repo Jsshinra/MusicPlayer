@@ -1,13 +1,13 @@
 import { app, BrowserWindow, ipcMain, protocol } from 'electron'
-import { join } from 'node:path'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { extname, join, resolve } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import {
   startDownload,
   cancelDownload,
   checkDependencies,
   searchYoutube,
 } from './downloader'
-import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover } from './library-handler'
+import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir } from './library-handler'
 import {
   initWhisperCache,
   loadWhisper,
@@ -19,6 +19,7 @@ process.env.DIST = join(__dirname, '../dist')
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST!, '../public')
 
 let win: BrowserWindow | null = null
+let musicDirWatcher: ReturnType<typeof watch> | null = null
 
 // ── Synchronous file-based store ──────────────────────────────────────────────
 // Called lazily so app.getPath('userData') is always ready
@@ -82,12 +83,38 @@ function createWindow() {
   } else {
     win.loadFile(join(process.env.DIST!, 'index.html'))
   }
+
+  // Watch MusicApp folder — notify renderer when a file is deleted
+  const musicDir = getMusicAppDir()
+  musicDirWatcher = watch(musicDir, (eventType, filename) => {
+    if (eventType !== 'rename' || !filename) return
+    const fullPath = join(musicDir, filename)
+    if (!existsSync(fullPath)) {
+      win?.webContents.send('library:file-deleted', { filePath: fullPath })
+    }
+  })
 }
 
 // ── Library & download IPC handlers ──────────────────────────────────────────
 
 ipcMain.handle('library:pick-files', () => pickAndImportFiles())
 ipcMain.handle('library:import-from-path', (_e, filePath: string) => importFromPath(filePath))
+ipcMain.handle('library:check-paths', (_e, paths: string[]): string[] =>
+  paths.filter((p) => !existsSync(p))
+)
+ipcMain.handle('library:scan-music-dir', (): string[] => {
+  const AUDIO_EXTS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.aac', '.webm'])
+  const dir = getMusicAppDir()
+  return readdirSync(dir)
+    .filter((f) => AUDIO_EXTS.has(extname(f).toLowerCase()))
+    .map((f) => join(dir, f))
+})
+ipcMain.handle('library:delete-file', (_e, filePath: string): void => {
+  // Only delete files that live inside the MusicApp folder as a safety guard
+  const musicDir = getMusicAppDir()
+  if (!resolve(filePath).toLowerCase().startsWith(resolve(musicDir).toLowerCase())) return
+  try { rmSync(filePath, { force: true }) } catch { /* already gone */ }
+})
 ipcMain.handle('playlist:pick-cover', () => pickAndSavePlaylistCover())
 
 ipcMain.handle('whisper:is-loaded', () => isWhisperLoaded())
@@ -135,7 +162,10 @@ app.whenReady().then(() => {
   createWindow()
 })
 
-app.on('before-quit', () => cancelDownload())
+app.on('before-quit', () => {
+  cancelDownload()
+  musicDirWatcher?.close()
+})
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

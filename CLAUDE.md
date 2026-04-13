@@ -167,4 +167,4 @@ Currently only `local` provider is implemented (uses `HTMLAudioElement`).
 ```bash
 npm run dev    # Vite dev server + Electron
 npm run build  # tsc + vite build + electron-builder (run as Administrator, produces installer + portable in release/)
-```
+``

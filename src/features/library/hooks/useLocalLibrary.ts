@@ -122,6 +122,11 @@ export function useLocalLibrary(): UseLocalLibraryResult {
 
       if (track.uri.startsWith("blob:")) URL.revokeObjectURL(track.uri);
       if (track.artworkUrl?.startsWith("blob:")) URL.revokeObjectURL(track.artworkUrl);
+
+      // Delete the file from disk (main process guards against paths outside MusicApp)
+      if (track.localPath) {
+        window.libraryAPI.deleteFile(track.localPath).catch(() => {})
+      }
     },
     [setLibraryTracks, tracks]
   );

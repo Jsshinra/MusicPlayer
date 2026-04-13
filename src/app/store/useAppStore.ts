@@ -44,6 +44,7 @@ interface AppState {
   setCurrentTrack: (track: Track | null) => void;
   setLibraryTracks: (tracks: Track[]) => void;
   appendLibraryTracks: (tracks: Track[]) => void;
+  removeLibraryTracks: (ids: string[]) => void;
   setQueue: (queue: Track[]) => void;
   appendToQueue: (track: Track) => void;
   setCurrentQueueIndex: (index: number) => void;
@@ -92,6 +93,18 @@ export const useAppStore = create<AppState>()(
       setPlaybackState: (playbackState) => set({ playbackState }),
       setCurrentTrack: (currentTrack) => set({ currentTrack }),
       setLibraryTracks: (libraryTracks) => set({ libraryTracks }),
+      removeLibraryTracks: (ids) =>
+        set((state) => {
+          const removed = new Set(ids)
+          return {
+            libraryTracks: state.libraryTracks.filter((t) => !removed.has(t.id)),
+            recentTracks:  state.recentTracks.filter((t)  => !removed.has(t.id)),
+            queue:         state.queue.filter((t)         => !removed.has(t.id)),
+            currentTrack:  state.currentTrack && removed.has(state.currentTrack.id)
+              ? null
+              : state.currentTrack,
+          }
+        }),
       appendLibraryTracks: (tracks) =>
         set((state) => {
           const existingIds = new Set(state.libraryTracks.map((t) => t.id));

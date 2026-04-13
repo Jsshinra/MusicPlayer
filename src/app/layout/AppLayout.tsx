@@ -1,4 +1,6 @@
 import { useEffect, useCallback, useState } from "react";
+import { localPathToFileUri } from "../../shared/utils/local-file-uri";
+import type { Track } from "../../shared/types/music";
 import { LocalLibrarySection } from "../../features/library/components/LocalLibrarySection";
 import { RecentTracksSection } from "../../features/library/components/RecentTracksSection";
 import { QueueSection } from "../../features/library/components/QueueSection";
@@ -20,8 +22,11 @@ export default function AppLayout() {
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
 
-  const voiceSearchEnabled = useAppStore((s) => s.voiceSearchEnabled);
-  const voiceSearchKey     = useAppStore((s) => s.voiceSearchKey);
+  const voiceSearchEnabled  = useAppStore((s) => s.voiceSearchEnabled);
+  const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey);
+  const libraryTracks        = useAppStore((s) => s.libraryTracks);
+  const removeLibraryTracks  = useAppStore((s) => s.removeLibraryTracks);
+  const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
 
   const { state: voiceState, start: startVoice, dismiss: dismissVoice } = useVoiceSearch();
 
@@ -45,6 +50,61 @@ export default function AppLayout() {
     e.preventDefault()
     void startVoice()
   }, [voiceSearchEnabled, voiceSearchKey, voiceState.status, startVoice])
+
+  // On startup: remove any tracks whose file no longer exists on disk.
+  useEffect(() => {
+    const paths = libraryTracks
+      .filter((t) => t.localPath)
+      .map((t) => t.localPath as string)
+    if (paths.length > 0) {
+      window.libraryAPI.checkPaths(paths).then((missingPaths) => {
+        if (missingPaths.length === 0) return
+        const missingSet = new Set(missingPaths)
+        const idsToRemove = libraryTracks
+          .filter((t) => t.localPath && missingSet.has(t.localPath))
+          .map((t) => t.id)
+        if (idsToRemove.length > 0) removeLibraryTracks(idsToRemove)
+      })
+    }
+
+    // On startup: import any files in MusicApp that aren't in the library yet.
+    window.libraryAPI.scanMusicDir().then(async (allPaths) => {
+      const knownPaths = new Set(
+        useAppStore.getState().libraryTracks.map((t) => t.localPath).filter(Boolean)
+      )
+      const newPaths = allPaths.filter((p) => !knownPaths.has(p))
+      if (newPaths.length === 0) return
+
+      const results = await Promise.allSettled(
+        newPaths.map((p) => window.libraryAPI.importFromPath(p))
+      )
+      const newTracks: Track[] = results
+        .filter((r): r is PromiseFulfilledResult<TrackMeta> => r.status === 'fulfilled')
+        .map((r) => ({
+          id: `local-${r.value.path}`,
+          source: 'local' as const,
+          title: r.value.title,
+          artist: r.value.artist,
+          album: r.value.album,
+          durationMs: r.value.durationMs,
+          uri: localPathToFileUri(r.value.path),
+          localPath: r.value.path,
+          artworkUrl: r.value.artworkPath ? localPathToFileUri(r.value.artworkPath) : undefined,
+        }))
+      if (newTracks.length > 0) appendLibraryTracks(newTracks)
+    })
+
+    // Live watch: remove tracks as soon as their file is deleted during this session.
+    window.libraryAPI.onFileDeleted(({ filePath }) => {
+      const idsToRemove = useAppStore.getState().libraryTracks
+        .filter((t) => t.localPath === filePath)
+        .map((t) => t.id)
+      if (idsToRemove.length > 0) removeLibraryTracks(idsToRemove)
+    })
+
+    return () => window.libraryAPI.removeFileDeletedListener()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // intentionally empty — run once on mount after rehydration
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)

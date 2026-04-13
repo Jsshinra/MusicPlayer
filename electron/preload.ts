@@ -49,6 +49,15 @@ contextBridge.exposeInMainWorld('fileUtils', {
 contextBridge.exposeInMainWorld('libraryAPI', {
   pickFiles: (): Promise<TrackMeta[]> => ipcRenderer.invoke('library:pick-files'),
   importFromPath: (filePath: string): Promise<TrackMeta> => ipcRenderer.invoke('library:import-from-path', filePath),
+  checkPaths: (paths: string[]): Promise<string[]> => ipcRenderer.invoke('library:check-paths', paths),
+  deleteFile: (filePath: string): Promise<void> => ipcRenderer.invoke('library:delete-file', filePath),
+  scanMusicDir: (): Promise<string[]> => ipcRenderer.invoke('library:scan-music-dir'),
+  onFileDeleted: (cb: (data: { filePath: string }) => void): void => {
+    ipcRenderer.on('library:file-deleted', (_e, data) => cb(data))
+  },
+  removeFileDeletedListener: (): void => {
+    ipcRenderer.removeAllListeners('library:file-deleted')
+  },
 })
 
 // Playlist API
