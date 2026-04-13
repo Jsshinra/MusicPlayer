@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, protocol } from 'electron'
+import { app, BrowserWindow, globalShortcut, ipcMain, protocol } from 'electron'
 import { extname, join, resolve } from 'node:path'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import {
@@ -160,11 +160,18 @@ app.whenReady().then(() => {
   })
 
   createWindow()
+
+  // ── Media key global shortcuts ────────────────────────────────────────────
+  globalShortcut.register('MediaPlayPause', () => win?.webContents.send('media:play-pause'))
+  globalShortcut.register('MediaNextTrack',  () => win?.webContents.send('media:next'))
+  globalShortcut.register('MediaPreviousTrack', () => win?.webContents.send('media:previous'))
+  globalShortcut.register('MediaStop', () => win?.webContents.send('media:pause'))
 })
 
 app.on('before-quit', () => {
   cancelDownload()
   musicDirWatcher?.close()
+  globalShortcut.unregisterAll()
 })
 
 app.on('window-all-closed', () => {

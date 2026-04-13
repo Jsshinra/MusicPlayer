@@ -14,6 +14,7 @@ import { VoiceSearchOverlay } from "../../shared/components/VoiceSearchOverlay";
 import { Sidebar } from "./Sidebar";
 import { useAppStore } from "../store/useAppStore";
 import { useVoiceSearch } from "../../features/voice/hooks/useVoiceSearch";
+import { playerOrchestrator } from "../../core/player/player-orchestrator";
 
 export type ActiveView = "library" | "recents" | "queue" | "download" | "playlist-detail" | "settings";
 
@@ -105,6 +106,19 @@ export default function AppLayout() {
     return () => window.libraryAPI.removeFileDeletedListener()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // intentionally empty — run once on mount after rehydration
+
+  // Media key global shortcuts forwarded from main process
+  useEffect(() => {
+    window.mediaAPI.onPlayPause(() => {
+      const s = useAppStore.getState()
+      if (s.playbackState === 'playing') void playerOrchestrator.pause()
+      else void playerOrchestrator.resume()
+    })
+    window.mediaAPI.onNext(()     => void playerOrchestrator.next())
+    window.mediaAPI.onPrevious(() => void playerOrchestrator.previous())
+    window.mediaAPI.onPause(()    => void playerOrchestrator.pause())
+    return () => window.mediaAPI.removeAllListeners()
+  }, [])
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)

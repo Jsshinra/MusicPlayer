@@ -20,6 +20,13 @@ interface YoutubeSearchResult {
 }
 
 interface Window {
+  mediaAPI: {
+    onPlayPause(cb: () => void): void
+    onNext(cb: () => void): void
+    onPrevious(cb: () => void): void
+    onPause(cb: () => void): void
+    removeAllListeners(): void
+  }
   fileUtils: {
     getPathForFile(file: File): string
   }

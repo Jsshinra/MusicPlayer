@@ -60,6 +60,20 @@ contextBridge.exposeInMainWorld('libraryAPI', {
   },
 })
 
+// Media keys API
+contextBridge.exposeInMainWorld('mediaAPI', {
+  onPlayPause: (cb: () => void) => ipcRenderer.on('media:play-pause', cb),
+  onNext:      (cb: () => void) => ipcRenderer.on('media:next', cb),
+  onPrevious:  (cb: () => void) => ipcRenderer.on('media:previous', cb),
+  onPause:     (cb: () => void) => ipcRenderer.on('media:pause', cb),
+  removeAllListeners: () => {
+    ipcRenderer.removeAllListeners('media:play-pause')
+    ipcRenderer.removeAllListeners('media:next')
+    ipcRenderer.removeAllListeners('media:previous')
+    ipcRenderer.removeAllListeners('media:pause')
+  },
+})
+
 // Playlist API
 contextBridge.exposeInMainWorld('playlistAPI', {
   pickCover: (): Promise<string | null> => ipcRenderer.invoke('playlist:pick-cover'),
