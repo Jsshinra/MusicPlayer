@@ -9,6 +9,7 @@ import { PlaylistDetailView } from "../../features/playlists/components/Playlist
 import { CreatePlaylistModal } from "../../features/playlists/components/CreatePlaylistModal";
 import { SettingsView } from "../../features/settings/components/SettingsView";
 import { PlayerBar } from "../../features/player/components/PlayerBar";
+import { NowPlayingPanel } from "../../features/player/components/NowPlayingPanel";
 import { AmbientGlow } from "../../shared/components/AmbientGlow";
 import { VoiceSearchOverlay } from "../../shared/components/VoiceSearchOverlay";
 import { Sidebar } from "./Sidebar";
@@ -22,6 +23,7 @@ export default function AppLayout() {
   const [activeView, setActiveView] = useState<ActiveView>("library");
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
 
   const voiceSearchEnabled  = useAppStore((s) => s.voiceSearchEnabled);
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey);
@@ -136,6 +138,7 @@ export default function AppLayout() {
         onCreatePlaylist={() => setIsCreateModalOpen(true)}
       />
       <div className="relative z-10 flex flex-1 flex-col bg-black/10 rounded-xl overflow-hidden">
+        <NowPlayingPanel open={isNowPlayingOpen} onClose={() => setIsNowPlayingOpen(false)} />
         <main className="flex-1 overflow-y-auto px-6 py-6 md:px-8 md:py-8">
           {activeView === "library" && <LocalLibrarySection />}
           {activeView === "recents" && <RecentTracksSection />}
@@ -152,7 +155,7 @@ export default function AppLayout() {
             <YoutubeDownloader />
           </div>
         </main>
-        <PlayerBar />
+        <PlayerBar onExpandNowPlaying={() => setIsNowPlayingOpen(true)} />
       </div>
 
       {isCreateModalOpen && (

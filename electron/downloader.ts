@@ -48,6 +48,7 @@ export async function checkDependencies(): Promise<{ ytdlp: boolean; ffmpeg: boo
 
 const PROGRESS_RE = /\[download\]\s+([\d.]+)%\s+of\s+[\d.]+\S+\s+at\s+([\d.]+\S+)\s+ETA\s+(\S+)/
 const PLAYLIST_ITEM_RE = /\[download\] Downloading item (\d+) of (\d+)/
+const ALREADY_DOWNLOADED_RE = /^\[download\] (.+) has already been downloaded$/
 
 export interface DownloadProgress {
   percent: number
@@ -197,6 +198,8 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
   const stderrLines: string[] = []
   let playlistIndex: number | undefined
   let playlistCount: number | undefined
+  // Paths skipped by --no-overwrites that already exist on disk
+  const alreadyDownloaded: string[] = []
 
   proc.stdout.on('data', (chunk: Buffer) => {
     for (const rawLine of chunk.toString('utf8').split('\n')) {
@@ -208,6 +211,12 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
       if (itemMatch) {
         playlistIndex = parseInt(itemMatch[1], 10)
         playlistCount = parseInt(itemMatch[2], 10)
+      }
+
+      // Track skipped because the file already exists
+      const alreadyMatch = ALREADY_DOWNLOADED_RE.exec(line)
+      if (alreadyMatch) {
+        alreadyDownloaded.push(alreadyMatch[1])
       }
 
       const progress = parseProgress(line)
@@ -237,23 +246,37 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
       return
     }
 
-    if (code === 0) {
-      // Find MP3s that didn't exist before the download.
-      // readdirSync uses the native OS file API so Unicode filenames are always correct.
-      const newMp3s = readdirSync(opts.outputDir)
-        .filter(f => f.toLowerCase().endsWith('.mp3') && !existingMp3s.has(f))
+    // Always diff for new MP3s regardless of exit code — yt-dlp can partially succeed
+    // on a playlist (downloading N tracks) then exit non-zero due to one unavailable video.
+    const newMp3s = readdirSync(opts.outputDir)
+      .filter(f => f.toLowerCase().endsWith('.mp3') && !existingMp3s.has(f))
 
-      if (newMp3s.length > 0) {
-        for (const fileName of newMp3s) {
-          win.webContents.send('download:done', { filePath: join(opts.outputDir, fileName) })
-        }
-        // Signal that all files for this batch are accounted for
-        win.webContents.send('download:batch-done', { count: newMp3s.length })
+    // Emit done for every newly downloaded track
+    for (const fileName of newMp3s) {
+      win.webContents.send('download:done', { filePath: join(opts.outputDir, fileName) })
+    }
+
+    // Also emit done for tracks that were skipped by --no-overwrites (already on disk).
+    // These still need to be added to the playlist even if they weren't re-downloaded.
+    for (const filePath of alreadyDownloaded) {
+      if (existsSync(filePath) && filePath.toLowerCase().endsWith('.mp3')) {
+        win.webContents.send('download:done', { filePath })
+      }
+    }
+
+    const totalEmitted = newMp3s.length + alreadyDownloaded.filter(
+      p => existsSync(p) && p.toLowerCase().endsWith('.mp3')
+    ).length
+
+    if (code === 0) {
+      if (totalEmitted > 0) {
+        win.webContents.send('download:batch-done', { count: totalEmitted })
       } else {
-        // Nothing new — either --no-overwrites skipped it or something went wrong
         win.webContents.send('download:error', { message: 'No new tracks downloaded. The file may already exist.' })
       }
     } else if (code !== null) {
+      // Partial success: some tracks downloaded but yt-dlp exited with error
+      // (e.g. one unavailable video in a playlist). Keep what we got.
       const detail = stderrLines.length > 0
         ? stderrLines[stderrLines.length - 1]
         : 'Check the URL or try again.'

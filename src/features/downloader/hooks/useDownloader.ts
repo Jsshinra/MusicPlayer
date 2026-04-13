@@ -11,65 +11,48 @@ export interface DownloadState {
   speed: string
   eta: string
   errorMessage: string
-  /** For playlists: current track index (1-based) */
   playlistIndex?: number
-  /** For playlists: total track count */
   playlistCount?: number
-  /** How many tracks were successfully added to library */
   tracksAdded: number
-  /** Name of the playlist created after a playlist download, if any */
   createdPlaylistName?: string
 }
 
+const IDLE_STATE: DownloadState = {
+  status: 'idle',
+  percent: 0,
+  speed: '',
+  eta: '',
+  errorMessage: '',
+  playlistIndex: undefined,
+  playlistCount: undefined,
+  tracksAdded: 0,
+}
+
 export function useDownloader(outputDir: string) {
-  const appendLibraryTracks = useAppStore((s) => s.appendLibraryTracks)
-  const createPlaylist = useAppStore((s) => s.createPlaylist)
-  const libraryTracks = useAppStore((s) => s.libraryTracks)
   const api = window.downloadAPI
 
-  const [state, setState] = useState<DownloadState>({
-    status: 'idle',
-    percent: 0,
-    speed: '',
-    eta: '',
-    errorMessage: '',
-    tracksAdded: 0,
-  })
+  const [state, setState] = useState<DownloadState>(IDLE_STATE)
 
-  const isMounted = useRef(true)
+  const isMounted        = useRef(true)
+  const pendingPlaylistId = useRef<string | null>(null)
+  const pendingImports   = useRef<Promise<void>[]>([])
+
   useEffect(() => {
     isMounted.current = true
     return () => { isMounted.current = false }
   }, [])
 
-  // Accumulate track IDs for the current batch (for playlist → playlist creation)
-  const batchTrackIds = useRef<string[]>([])
-  const playlistNameRef = useRef<string>('')
-  // Pending importFromPath promises — onBatchDone must wait for all of them before
-  // creating the playlist, because onDone is async and batch-done arrives before
-  // the IPC imports complete.
-  const pendingImports = useRef<Promise<void>[]>([])
-  // Keep a ref to the latest libraryTracks so we can look up IDs after appendLibraryTracks
-  const libraryTracksRef = useRef<Track[]>(libraryTracks)
-  useEffect(() => { libraryTracksRef.current = libraryTracks }, [libraryTracks])
-
-  // Register listeners once
   useEffect(() => {
     api.onProgress(({ percent, speed, eta, playlistIndex, playlistCount }) => {
       if (!isMounted.current) return
-      setState((s) => ({
-        ...s,
-        status: 'downloading',
-        percent,
-        speed,
-        eta,
-        playlistIndex,
-        playlistCount,
-      }))
+      setState((s) => ({ ...s, status: 'downloading', percent, speed, eta, playlistIndex, playlistCount }))
     })
 
     api.onDone(({ filePath }) => {
-      // Always add to library regardless of mount state so the track persists
+      // Capture the playlist ID synchronously — before any await — so it can't
+      // be cleared by onBatchDone running while importFromPath is in-flight.
+      const playlistIdAtEvent = pendingPlaylistId.current
+
       const importPromise = (async () => {
         try {
           const meta = await window.libraryAPI.importFromPath(filePath)
@@ -84,43 +67,56 @@ export function useDownloader(outputDir: string) {
             localPath: meta.path,
             artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
           }
-          appendLibraryTracks([track])
-          batchTrackIds.current.push(track.id)
+
+          useAppStore.getState().appendLibraryTracks([track])
+
+          if (playlistIdAtEvent) {
+            useAppStore.getState().appendTrackToPlaylist(playlistIdAtEvent, track.id)
+          }
         } catch (err) {
           console.error('Failed to add downloaded file to library:', err)
         }
 
-        // Only update UI state if still mounted
         if (isMounted.current) {
-          setState((s) => ({
-            ...s,
-            status: 'done',
-            percent: 100,
-            tracksAdded: s.tracksAdded + 1,
-          }))
+          setState((s) => ({ ...s, status: 'done', percent: 100, tracksAdded: s.tracksAdded + 1 }))
         }
       })()
+
       pendingImports.current.push(importPromise)
     })
 
-    api.onBatchDone(async () => {
-      // Wait for all in-flight importFromPath calls to finish before reading batchTrackIds
+    const finalizePlaylist = async (playlistId: string | null) => {
+      // Wait for all in-flight imports so appendTrackToPlaylist has run for every track
       await Promise.all(pendingImports.current)
       pendingImports.current = []
 
-      const name = playlistNameRef.current
-      const ids = batchTrackIds.current
-      if (name && ids.length > 1) {
-        createPlaylist(name, ids)
-        if (isMounted.current) {
-          setState((s) => ({ ...s, createdPlaylistName: name }))
-        }
+      if (!playlistId) return
+
+      const playlist = useAppStore.getState().playlists.find((p) => p.id === playlistId)
+      if (!playlist || playlist.trackIds.length === 0) {
+        useAppStore.getState().deletePlaylist(playlistId)
+        return
       }
+
+      if (isMounted.current) {
+        setState((s) => ({ ...s, createdPlaylistName: playlist.name }))
+      }
+    }
+
+    api.onBatchDone(async () => {
+      const playlistId = pendingPlaylistId.current
+      pendingPlaylistId.current = null
+      await finalizePlaylist(playlistId)
     })
 
     api.onError(({ message }) => {
-      if (!isMounted.current) return
-      setState((s) => ({ ...s, status: 'error', errorMessage: message }))
+      const playlistId = pendingPlaylistId.current
+      pendingPlaylistId.current = null
+
+      finalizePlaylist(playlistId).then(() => {
+        if (!isMounted.current) return
+        setState((s) => ({ ...s, status: 'error', errorMessage: message }))
+      })
     })
 
     return () => {
@@ -129,56 +125,42 @@ export function useDownloader(outputDir: string) {
       api.removeAllListeners('download:batch-done')
       api.removeAllListeners('download:error')
     }
-  }, [api, appendLibraryTracks, createPlaylist])
+  }, [api])
 
   const start = useCallback((url: string, playlistName?: string) => {
-    batchTrackIds.current = []
     pendingImports.current = []
-    playlistNameRef.current = playlistName ?? ''
-    setState({
-      status: 'downloading',
-      percent: 0,
-      speed: '',
-      eta: '',
-      errorMessage: '',
-      playlistIndex: undefined,
-      playlistCount: undefined,
-      tracksAdded: 0,
-    })
+
+    if (playlistName?.trim()) {
+      const id = crypto.randomUUID()
+      pendingPlaylistId.current = id
+      useAppStore.getState().createPlaylist(playlistName.trim(), [], undefined, id)
+    } else {
+      pendingPlaylistId.current = null
+    }
+
+    setState({ ...IDLE_STATE, status: 'downloading' })
     api.start(url, outputDir)
   }, [api, outputDir])
 
   const cancel = useCallback(() => {
     api.cancel()
-    batchTrackIds.current = []
     pendingImports.current = []
-    playlistNameRef.current = ''
-    setState({
-      status: 'idle',
-      percent: 0,
-      speed: '',
-      eta: '',
-      errorMessage: '',
-      playlistIndex: undefined,
-      playlistCount: undefined,
-      tracksAdded: 0,
-    })
+
+    const playlistId = pendingPlaylistId.current
+    pendingPlaylistId.current = null
+
+    if (playlistId) {
+      const trackIds = useAppStore.getState().playlists.find((p) => p.id === playlistId)?.trackIds ?? []
+      if (trackIds.length === 0) useAppStore.getState().deletePlaylist(playlistId)
+    }
+
+    setState(IDLE_STATE)
   }, [api])
 
   const reset = useCallback(() => {
-    batchTrackIds.current = []
     pendingImports.current = []
-    playlistNameRef.current = ''
-    setState({
-      status: 'idle',
-      percent: 0,
-      speed: '',
-      eta: '',
-      errorMessage: '',
-      playlistIndex: undefined,
-      playlistCount: undefined,
-      tracksAdded: 0,
-    })
+    pendingPlaylistId.current = null
+    setState(IDLE_STATE)
   }, [])
 
   return { state, start, cancel, reset }

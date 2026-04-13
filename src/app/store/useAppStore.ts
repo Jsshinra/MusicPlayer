@@ -57,7 +57,8 @@ interface AppState {
   setSearchQuery: (query: string) => void;
   setShuffleEnabled: (enabled: boolean) => void;
   setRepeatMode: (mode: RepeatMode) => void;
-  createPlaylist: (name: string, trackIds: string[], coverPath?: string) => void;
+  createPlaylist: (name: string, trackIds: string[], coverPath?: string, id?: string) => void;
+  appendTrackToPlaylist: (playlistId: string, trackId: string) => void;
   updatePlaylist: (id: string, updates: Partial<Pick<Playlist, 'name' | 'trackIds' | 'coverPath'>>) => void;
   deletePlaylist: (id: string) => void;
   setVoiceSearchEnabled: (enabled: boolean) => void;
@@ -143,12 +144,19 @@ export const useAppStore = create<AppState>()(
       setShuffleEnabled: (shuffleEnabled) => set({ shuffleEnabled }),
       setRepeatMode: (repeatMode) => set({ repeatMode }),
 
-      createPlaylist: (name, trackIds, coverPath) =>
+      createPlaylist: (name, trackIds, coverPath, id) =>
         set((state) => ({
           playlists: [
             ...state.playlists,
-            { id: crypto.randomUUID(), name, trackIds, coverPath, createdAt: Date.now() },
+            { id: id ?? crypto.randomUUID(), name, trackIds, coverPath, createdAt: Date.now() },
           ],
+        })),
+
+      appendTrackToPlaylist: (playlistId, trackId) =>
+        set((state) => ({
+          playlists: state.playlists.map((p) =>
+            p.id === playlistId ? { ...p, trackIds: [...p.trackIds, trackId] } : p
+          ),
         })),
 
       updatePlaylist: (id, updates) =>
