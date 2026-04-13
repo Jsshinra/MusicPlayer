@@ -19,7 +19,7 @@ export default defineConfig({
         vite: {
           build: {
             rollupOptions: {
-              external: ['ffmpeg-static'],
+              external: ['ffmpeg-static', '@xenova/transformers', 'onnxruntime-node'],
             },
           },
         },

@@ -56,6 +56,26 @@ contextBridge.exposeInMainWorld('playlistAPI', {
   pickCover: (): Promise<string | null> => ipcRenderer.invoke('playlist:pick-cover'),
 })
 
+// Voice API — Whisper (offline, runs in main process via onnxruntime-node)
+contextBridge.exposeInMainWorld('voiceAPI', {
+  isLoaded: (): Promise<boolean> =>
+    ipcRenderer.invoke('whisper:is-loaded'),
+
+  load: (): Promise<void> =>
+    ipcRenderer.invoke('whisper:load'),
+
+  transcribe: (audioData: number[], language: string): Promise<string> =>
+    ipcRenderer.invoke('whisper:transcribe', { audioData, language }),
+
+  onProgress: (cb: (data: { status: string; file?: string; progress?: number }) => void): void => {
+    ipcRenderer.on('whisper:progress', (_e, data) => cb(data))
+  },
+
+  removeProgressListeners: (): void => {
+    ipcRenderer.removeAllListeners('whisper:progress')
+  },
+})
+
 // Typed download API
 contextBridge.exposeInMainWorld('downloadAPI', {
   checkDeps: (): Promise<{ ytdlp: boolean; ffmpeg: boolean }> =>
@@ -63,6 +83,9 @@ contextBridge.exposeInMainWorld('downloadAPI', {
 
   getMusicDir: (): Promise<string> =>
     ipcRenderer.invoke('download:get-music-dir'),
+
+  search: (query: string, count: number) =>
+    ipcRenderer.invoke('download:search', { query, count }),
 
   start: (url: string, outputDir: string): void =>
     ipcRenderer.send('download:start', { url, outputDir }),

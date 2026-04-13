@@ -34,6 +34,10 @@ interface AppState {
   shuffleEnabled: boolean;
   repeatMode: RepeatMode;
   playlists: Playlist[];
+  voiceSearchEnabled: boolean;
+  voiceSearchKey: string;
+  voiceSearchLang: string;
+  voiceMicDeviceId: string;
 
   setSource: (source: SourceType) => void;
   setPlaybackState: (state: PlaybackState) => void;
@@ -55,6 +59,10 @@ interface AppState {
   createPlaylist: (name: string, trackIds: string[], coverPath?: string) => void;
   updatePlaylist: (id: string, updates: Partial<Pick<Playlist, 'name' | 'trackIds' | 'coverPath'>>) => void;
   deletePlaylist: (id: string) => void;
+  setVoiceSearchEnabled: (enabled: boolean) => void;
+  setVoiceSearchKey: (key: string) => void;
+  setVoiceSearchLang: (lang: string) => void;
+  setVoiceMicDeviceId: (id: string) => void;
 }
  
 export const useAppStore = create<AppState>()(
@@ -75,6 +83,10 @@ export const useAppStore = create<AppState>()(
       shuffleEnabled: false,
       repeatMode: "off" as RepeatMode,
       playlists: [],
+      voiceSearchEnabled: false,
+      voiceSearchKey: 'v',
+      voiceSearchLang: 'es-ES',
+      voiceMicDeviceId: '',
  
       setSource: (source) => set({ source }),
       setPlaybackState: (playbackState) => set({ playbackState }),
@@ -133,6 +145,11 @@ export const useAppStore = create<AppState>()(
 
       deletePlaylist: (id) =>
         set((state) => ({ playlists: state.playlists.filter((p) => p.id !== id) })),
+
+      setVoiceSearchEnabled: (voiceSearchEnabled) => set({ voiceSearchEnabled }),
+      setVoiceSearchKey: (voiceSearchKey) => set({ voiceSearchKey }),
+      setVoiceSearchLang: (voiceSearchLang) => set({ voiceSearchLang }),
+      setVoiceMicDeviceId: (voiceMicDeviceId) => set({ voiceMicDeviceId }),
     }),
     {
       name: "music-player-store",
@@ -175,6 +192,10 @@ export const useAppStore = create<AppState>()(
           shuffleEnabled: state.shuffleEnabled,
           repeatMode: state.repeatMode,
           playlists: state.playlists,
+          voiceSearchEnabled: state.voiceSearchEnabled,
+          voiceSearchKey: state.voiceSearchKey,
+          voiceSearchLang: state.voiceSearchLang,
+          voiceMicDeviceId: state.voiceMicDeviceId,
         };
       },
       merge: (persistedState, currentState) => {

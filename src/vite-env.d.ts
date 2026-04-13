@@ -9,6 +9,16 @@ interface TrackMeta {
   artworkPath?: string
 }
 
+interface YoutubeSearchResult {
+  id: string
+  title: string
+  url: string
+  thumbnail: string
+  duration: number | null
+  channel: string
+  viewCount: number | null
+}
+
 interface Window {
   fileUtils: {
     getPathForFile(file: File): string
@@ -25,9 +35,17 @@ interface Window {
   playlistAPI: {
     pickCover(): Promise<string | null>
   }
+  voiceAPI: {
+    isLoaded(): Promise<boolean>
+    load(): Promise<void>
+    transcribe(audioData: number[], language: string): Promise<string>
+    onProgress(cb: (data: { status: string; file?: string; progress?: number }) => void): void
+    removeProgressListeners(): void
+  }
   downloadAPI: {
     checkDeps(): Promise<{ ytdlp: boolean; ffmpeg: boolean }>
     getMusicDir(): Promise<string>
+    search(query: string, count: number): Promise<YoutubeSearchResult[]>
     start(url: string, outputDir: string): void
     cancel(): void
     onProgress(cb: (data: { percent: number; speed: string; eta: string; playlistIndex?: number; playlistCount?: number }) => void): void

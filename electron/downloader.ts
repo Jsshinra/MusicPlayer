@@ -63,6 +63,68 @@ export function parseProgress(line: string): DownloadProgress | null {
   return { percent: parseFloat(match[1]), speed: match[2], eta: match[3] }
 }
 
+// ── Search ────────────────────────────────────────────────────────────────────
+
+export interface YoutubeSearchResult {
+  id: string
+  title: string
+  url: string
+  thumbnail: string
+  duration: number | null
+  channel: string
+  viewCount: number | null
+}
+
+let activeSearchProcess: ChildProcess | null = null
+
+export function searchYoutube(query: string, count: number): Promise<YoutubeSearchResult[]> {
+  // Cancel any in-flight search
+  if (activeSearchProcess) { activeSearchProcess.kill(); activeSearchProcess = null }
+
+  return new Promise((resolve) => {
+    const ytdlp = getYtdlpPath()
+
+    const proc = spawn(ytdlp, [
+      `ytsearch${count}:${query}`,
+      '--flat-playlist',
+      '--dump-single-json',
+      '--no-warnings',
+    ], {
+      shell: false,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    })
+
+    activeSearchProcess = proc
+    let stdout = ''
+
+    proc.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8') })
+
+    proc.on('close', (code) => {
+      if (activeSearchProcess === proc) activeSearchProcess = null
+      if (code !== 0) { resolve([]); return }
+      try {
+        const data = JSON.parse(stdout.trim())
+        const entries: unknown[] = Array.isArray(data.entries) ? data.entries : []
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        resolve(entries.map((e: any): YoutubeSearchResult => ({
+          id:        e.id,
+          title:     e.title        || 'Unknown',
+          url:       `https://www.youtube.com/watch?v=${e.id}`,
+          thumbnail: `https://i.ytimg.com/vi/${e.id}/hqdefault.jpg`,
+          duration:  typeof e.duration   === 'number' ? e.duration   : null,
+          channel:   e.channel || e.uploader || e.uploader_id || '',
+          viewCount: typeof e.view_count === 'number' ? e.view_count : null,
+        })))
+      } catch { resolve([]) }
+    })
+
+    proc.on('error', () => {
+      if (activeSearchProcess === proc) activeSearchProcess = null
+      resolve([])
+    })
+  })
+}
+
 // ── Downloader ────────────────────────────────────────────────────────────────
 
 export interface DownloadOptions {

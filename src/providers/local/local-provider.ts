@@ -109,6 +109,13 @@ export class LocalProvider implements MusicProvider {
     }
   }
 
+  /** Temporarily silence or restore audio without changing the stored volume. */
+  public setMuted(muted: boolean): void {
+    if (this.audio) {
+      this.audio.volume = muted ? 0 : this.volume / 100;
+    }
+  }
+
   public async getCurrentTrack(): Promise<Track | null> {
     return this.currentTrack;
   }

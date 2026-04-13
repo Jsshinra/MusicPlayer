@@ -5,8 +5,15 @@ import {
   startDownload,
   cancelDownload,
   checkDependencies,
+  searchYoutube,
 } from './downloader'
 import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover } from './library-handler'
+import {
+  initWhisperCache,
+  loadWhisper,
+  transcribeAudio,
+  isWhisperLoaded,
+} from './whisper-handler'
 
 process.env.DIST = join(__dirname, '../dist')
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST!, '../public')
@@ -82,7 +89,22 @@ ipcMain.handle('library:pick-files', () => pickAndImportFiles())
 ipcMain.handle('library:import-from-path', (_e, filePath: string) => importFromPath(filePath))
 ipcMain.handle('playlist:pick-cover', () => pickAndSavePlaylistCover())
 
+ipcMain.handle('whisper:is-loaded', () => isWhisperLoaded())
+
+ipcMain.handle('whisper:load', async () => {
+  if (!win) return
+  await loadWhisper((data) => win?.webContents.send('whisper:progress', data))
+})
+
+ipcMain.handle('whisper:transcribe', async (_e, { audioData, language }: { audioData: number[]; language: string }) =>
+  transcribeAudio(audioData, language)
+)
+
 ipcMain.handle('download:check-deps', () => checkDependencies())
+
+ipcMain.handle('download:search', (_e, { query, count }: { query: string; count: number }) =>
+  searchYoutube(query, count)
+)
 
 ipcMain.handle('download:get-music-dir', () =>
   join(app.getPath('music'), 'MusicApp')
@@ -99,6 +121,8 @@ ipcMain.on('download:cancel', () => cancelDownload())
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
+  initWhisperCache(app.getPath('userData'))
+
   protocol.registerFileProtocol('file', (request, callback) => {
     const url = request.url.replace('file:///', '')
     const path = decodeURIComponent(url)
