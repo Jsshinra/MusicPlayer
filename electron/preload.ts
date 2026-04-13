@@ -101,11 +101,15 @@ contextBridge.exposeInMainWorld('downloadAPI', {
     ipcRenderer.on('download:done', (_e, data) => cb(data))
   },
 
+  onBatchDone: (cb: (data: { count: number }) => void) => {
+    ipcRenderer.on('download:batch-done', (_e, data) => cb(data))
+  },
+
   onError: (cb: (data: { message: string }) => void) => {
     ipcRenderer.on('download:error', (_e, data) => cb(data))
   },
 
-  removeAllListeners: (channel: 'download:progress' | 'download:done' | 'download:error') => {
+  removeAllListeners: (channel: 'download:progress' | 'download:done' | 'download:batch-done' | 'download:error') => {
     ipcRenderer.removeAllListeners(channel)
   },
 })

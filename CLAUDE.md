@@ -1,7 +1,7 @@
-# MusicPlayer — Context for Claude
+# Lumen — Context for Claude
 
 ## What this is
-Electron + React + TypeScript local music player. Plays MP3s and other audio files from the local filesystem. Downloads songs from YouTube via yt-dlp. No Spotify or remote streaming — only local source is implemented even though the architecture has placeholders for other sources.
+Electron + React + TypeScript local music player, named **Lumen**. Plays MP3s and other audio files from the local filesystem. Downloads songs from YouTube via yt-dlp. No Spotify or remote streaming — only local source is implemented even though the architecture has placeholders for other sources.
 
 ## Stack
 - **Electron 41** with `contextIsolation: true`, `nodeIntegration: false`
@@ -54,7 +54,8 @@ src/
 | `window.fileUtils` | `getPathForFile(file)` — wraps `webUtils.getPathForFile` for drag & drop |
 | `window.libraryAPI` | `pickFiles()`, `importFromPath(path)` |
 | `window.playlistAPI` | `pickCover()` — opens image file dialog, copies to `userData/playlist-covers/`, returns absolute path or null |
-| `window.downloadAPI` | `checkDeps()`, `getMusicDir()`, `start(url, dir)`, `cancel()`, `onProgress`, `onDone`, `onError`, `removeAllListeners` |
+| `window.downloadAPI` | `checkDeps()`, `getMusicDir()`, `search(query, count)`, `start(url, dir)`, `cancel()`, `onProgress`, `onDone`, `onError`, `removeAllListeners` |
+| `window.voiceAPI` | `isLoaded()`, `load()`, `transcribe(audioData, language)`, `onProgress(cb)`, `removeProgressListeners()` |
 
 ## Music file storage
 All imported/downloaded songs are **copied** to `~/Music/MusicApp/` (via `copyToMusicDir` in `library-handler.ts`). If a filename already exists, it appends ` (1)`, ` (2)`, etc.
@@ -122,6 +123,37 @@ Currently only `local` provider is implemented (uses `HTMLAudioElement`).
 - `file://` URIs for local assets always go through `localPathToFileUri()` in `src/shared/utils/local-file-uri.ts` — handles Windows drive letter prefix (`file:///C:/...`).
 - `formatMsToClock` in `src/shared/utils/format-time.ts` for durations.
 
+## YouTube search (electron/downloader.ts)
+- `searchYoutube(query, count)` spawns yt-dlp with `ytsearch{count}:{query} --flat-playlist --dump-single-json --no-warnings`
+- Constructs thumbnail URL as `https://i.ytimg.com/vi/{id}/hqdefault.jpg` — does NOT use yt-dlp's thumbnail field (unreliable)
+- `YoutubeDownloader` has two modes: "Paste URL" and "Search" — tab toggle. Always mounted in AppLayout (never conditionally rendered).
+
+## Voice search (Whisper)
+- **Architecture**: renderer records audio → sends `Float32Array` via IPC → main process transcribes with Whisper → returns transcript
+- **Model**: `Xenova/whisper-base` (~74MB), downloaded on first use to `userData/whisper-cache/`. Uses `onnxruntime-node` (NAPI v3, no rebuild needed).
+- **Files**:
+  - `electron/whisper-handler.ts` — pipeline singleton, `loadWhisper()`, `transcribeAudio()`, `initWhisperCache()`
+  - `src/features/voice/utils/record-audio.ts` — `recordAudio(durationMs, signal, deviceId?)` — getUserMedia → MediaRecorder → decode → resample to 16kHz Float32Array
+  - `src/features/voice/utils/interpret-command.ts` — `interpretCommand()` — geometric-mean scoring, requires explicit play verb, no last-resort fallback
+  - `src/features/voice/hooks/useVoiceSearch.ts` — orchestrates load → mute music → record → transcribe → interpret → execute → auto-dismiss
+  - `src/shared/components/VoiceSearchOverlay.tsx` — shows loading progress, listening countdown, result
+- **Music muting**: `localProvider.setMuted(true/false)` silences audio during recording without touching the persisted volume. Unmutes as soon as recording stops (before transcription).
+- **Auto-dismiss**: overlay closes automatically 2.5s after a successful command.
+- **Settings**: trigger key, microphone selector (`enumerateDevices()`), language (mapped to 2-letter code for Whisper), model info. Mic device ID persisted in store as `voiceMicDeviceId`.
+- **interpretCommand scoring**: geometric mean of titleCoverage × queryPrecision with threshold 0.55. Strips stop words and accents. Requires play verb for track matching — no fallback that matches anything.
+- **DO NOT** add a last-resort fallback that matches the full transcript against all tracks without a verb — it causes false positives constantly.
+
+## Packaging (electron-builder)
+- **App name**: Lumen, `appId: com.lumen.app`
+- **Output**: `release/` — generates both NSIS installer (`Lumen Setup 1.0.0.exe`) and portable (`Lumen 1.0.0.exe`)
+- **Icon**: `build/icon.ico` (generated from `Media/ʀᴇᴢᴇ ɪᴄᴏɴ.jpg` using jimp + to-ico), also set in BrowserWindow for dev mode
+- **ffmpeg**: copied from `node_modules/ffmpeg-static/ffmpeg.exe` to `resources/bin/ffmpeg.exe` via `extraResources`. `downloader.ts` already checks `process.resourcesPath/bin/ffmpeg.exe` when `app.isPackaged`.
+- **onnxruntime-node**: unpacked from ASAR via `asarUnpack: ["**/node_modules/onnxruntime-node/**/*"]` — DLLs can't load from inside ASAR on Windows.
+- **npmRebuild: false** — onnxruntime-node uses NAPI v3 which is ABI-stable, no rebuild needed.
+- **Code signing disabled**: build script uses `cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder`. Must run terminal as Administrator (winCodeSign extraction requires symlink privilege).
+- **userData path**: changes with app `name` in package.json. Changing it loses existing user data — copy `AppData/Roaming/[old-name]/` to `AppData/Roaming/[new-name]/` to migrate.
+- **Store key** (`music-player-store` in useAppStore.ts) is independent of the app name — don't change it or users lose their data.
+
 ## Known quirks / decisions to remember
 - **No `--restrict-filenames`** in yt-dlp — removing it was intentional to allow Unicode titles. If re-added, the filename-based download detection still works (dir diff approach is encoding-agnostic).
 - **Dir diff for download detection** — do NOT go back to parsing `[ExtractAudio] Destination:` from stdout. On Windows, stdout encoding of yt-dlp can corrupt Unicode filenames even with PYTHONIOENCODING set, because the Windows console layer interferes.
@@ -134,5 +166,5 @@ Currently only `local` provider is implemented (uses `HTMLAudioElement`).
 ## Dev commands
 ```bash
 npm run dev    # Vite dev server + Electron
-npm run build  # tsc + vite build + electron-builder (produces installer)
+npm run build  # tsc + vite build + electron-builder (run as Administrator, produces installer + portable in release/)
 ```

@@ -110,13 +110,22 @@ function MissingDepsBanner({
   )
 }
 
-function PlaylistNotice() {
+function PlaylistNotice({ name, onNameChange }: { name: string; onNameChange: (v: string) => void }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-lg border border-amber-900/40 bg-amber-950/20 px-4 py-3">
-      <span className="mt-px shrink-0 text-amber-500/80"><IconInfo /></span>
-      <p className="text-xs text-amber-200/70 leading-relaxed">
-        This looks like a playlist link — <span className="font-medium text-amber-200/90">all tracks will be downloaded</span> and added to your library.
-      </p>
+    <div className="rounded-lg border border-amber-900/40 bg-amber-950/20 px-4 py-3 space-y-2.5">
+      <div className="flex items-start gap-2.5">
+        <span className="mt-px shrink-0 text-amber-500/80"><IconInfo /></span>
+        <p className="text-xs text-amber-200/70 leading-relaxed">
+          This looks like a playlist link — <span className="font-medium text-amber-200/90">all tracks will be downloaded</span> and grouped into a playlist.
+        </p>
+      </div>
+      <input
+        type="text"
+        value={name}
+        onChange={(e) => onNameChange(e.currentTarget.value)}
+        placeholder="Playlist name (optional)"
+        className="w-full rounded-md border border-amber-900/30 bg-amber-950/30 px-3 py-1.5 text-xs text-amber-100/80 placeholder:text-amber-900/60 outline-none focus:border-amber-800/60 transition-colors"
+      />
     </div>
   )
 }
@@ -218,6 +227,7 @@ export function YoutubeDownloader() {
 
   // URL mode state
   const [url, setUrl] = useState('')
+  const [playlistName, setPlaylistName] = useState('')
 
   // Search mode state
   const [query, setQuery] = useState('')
@@ -237,11 +247,11 @@ export function YoutubeDownloader() {
     e.preventDefault()
     const trimmed = url.trim()
     if (!trimmed || state.status === 'downloading') return
-    start(trimmed)
+    start(trimmed, playlistName.trim() || undefined)
   }
 
-  const handleCancel = () => { cancel(); setUrl('') }
-  const handleReset  = () => { reset();  setUrl('') }
+  const handleCancel = () => { cancel(); setUrl(''); setPlaylistName('') }
+  const handleReset  = () => { reset();  setUrl(''); setPlaylistName('') }
 
   // ── Search mode ───────────────────────────────────────────────────────────
   const handleSearch = async (e: FormEvent) => {
@@ -339,7 +349,9 @@ export function YoutubeDownloader() {
                 )}
               </form>
 
-              {state.status === 'idle' && isPlaylistUrl(url) && <PlaylistNotice />}
+              {state.status === 'idle' && isPlaylistUrl(url) && (
+                <PlaylistNotice name={playlistName} onNameChange={setPlaylistName} />
+              )}
             </div>
           )}
 
@@ -402,7 +414,9 @@ export function YoutubeDownloader() {
           {state.status === 'done' && (
             <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/30 px-5 py-4 flex items-center justify-between">
               <p className="text-sm text-emerald-400 font-medium">
-                {state.tracksAdded > 1 ? `${state.tracksAdded} tracks added to library` : 'Added to library'}
+                {state.createdPlaylistName
+                  ? `${state.tracksAdded} tracks added · playlist "${state.createdPlaylistName}" created`
+                  : state.tracksAdded > 1 ? `${state.tracksAdded} tracks added to library` : 'Added to library'}
               </p>
               <button type="button" onClick={handleReset}
                 className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors">

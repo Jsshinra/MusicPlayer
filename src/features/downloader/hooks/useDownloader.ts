@@ -17,10 +17,14 @@ export interface DownloadState {
   playlistCount?: number
   /** How many tracks were successfully added to library */
   tracksAdded: number
+  /** Name of the playlist created after a playlist download, if any */
+  createdPlaylistName?: string
 }
 
 export function useDownloader(outputDir: string) {
   const appendLibraryTracks = useAppStore((s) => s.appendLibraryTracks)
+  const createPlaylist = useAppStore((s) => s.createPlaylist)
+  const libraryTracks = useAppStore((s) => s.libraryTracks)
   const api = window.downloadAPI
 
   const [state, setState] = useState<DownloadState>({
@@ -38,6 +42,17 @@ export function useDownloader(outputDir: string) {
     return () => { isMounted.current = false }
   }, [])
 
+  // Accumulate track IDs for the current batch (for playlist → playlist creation)
+  const batchTrackIds = useRef<string[]>([])
+  const playlistNameRef = useRef<string>('')
+  // Pending importFromPath promises — onBatchDone must wait for all of them before
+  // creating the playlist, because onDone is async and batch-done arrives before
+  // the IPC imports complete.
+  const pendingImports = useRef<Promise<void>[]>([])
+  // Keep a ref to the latest libraryTracks so we can look up IDs after appendLibraryTracks
+  const libraryTracksRef = useRef<Track[]>(libraryTracks)
+  useEffect(() => { libraryTracksRef.current = libraryTracks }, [libraryTracks])
+
   // Register listeners once
   useEffect(() => {
     api.onProgress(({ percent, speed, eta, playlistIndex, playlistCount }) => {
@@ -53,34 +68,53 @@ export function useDownloader(outputDir: string) {
       }))
     })
 
-    api.onDone(async ({ filePath }) => {
+    api.onDone(({ filePath }) => {
       // Always add to library regardless of mount state so the track persists
-      try {
-        const meta = await window.libraryAPI.importFromPath(filePath)
-        const track: Track = {
-          id: `local-${meta.path}`,
-          source: 'local',
-          title: meta.title,
-          artist: meta.artist,
-          album: meta.album,
-          durationMs: meta.durationMs,
-          uri: localPathToFileUri(meta.path),
-          localPath: meta.path,
-          artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
+      const importPromise = (async () => {
+        try {
+          const meta = await window.libraryAPI.importFromPath(filePath)
+          const track: Track = {
+            id: `local-${meta.path}`,
+            source: 'local',
+            title: meta.title,
+            artist: meta.artist,
+            album: meta.album,
+            durationMs: meta.durationMs,
+            uri: localPathToFileUri(meta.path),
+            localPath: meta.path,
+            artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
+          }
+          appendLibraryTracks([track])
+          batchTrackIds.current.push(track.id)
+        } catch (err) {
+          console.error('Failed to add downloaded file to library:', err)
         }
-        appendLibraryTracks([track])
-      } catch (err) {
-        console.error('Failed to add downloaded file to library:', err)
-      }
 
-      // Only update UI state if still mounted
-      if (isMounted.current) {
-        setState((s) => ({
-          ...s,
-          status: 'done',
-          percent: 100,
-          tracksAdded: s.tracksAdded + 1,
-        }))
+        // Only update UI state if still mounted
+        if (isMounted.current) {
+          setState((s) => ({
+            ...s,
+            status: 'done',
+            percent: 100,
+            tracksAdded: s.tracksAdded + 1,
+          }))
+        }
+      })()
+      pendingImports.current.push(importPromise)
+    })
+
+    api.onBatchDone(async () => {
+      // Wait for all in-flight importFromPath calls to finish before reading batchTrackIds
+      await Promise.all(pendingImports.current)
+      pendingImports.current = []
+
+      const name = playlistNameRef.current
+      const ids = batchTrackIds.current
+      if (name && ids.length > 1) {
+        createPlaylist(name, ids)
+        if (isMounted.current) {
+          setState((s) => ({ ...s, createdPlaylistName: name }))
+        }
       }
     })
 
@@ -92,11 +126,15 @@ export function useDownloader(outputDir: string) {
     return () => {
       api.removeAllListeners('download:progress')
       api.removeAllListeners('download:done')
+      api.removeAllListeners('download:batch-done')
       api.removeAllListeners('download:error')
     }
-  }, [api, appendLibraryTracks])
+  }, [api, appendLibraryTracks, createPlaylist])
 
-  const start = useCallback((url: string) => {
+  const start = useCallback((url: string, playlistName?: string) => {
+    batchTrackIds.current = []
+    pendingImports.current = []
+    playlistNameRef.current = playlistName ?? ''
     setState({
       status: 'downloading',
       percent: 0,
@@ -112,6 +150,9 @@ export function useDownloader(outputDir: string) {
 
   const cancel = useCallback(() => {
     api.cancel()
+    batchTrackIds.current = []
+    pendingImports.current = []
+    playlistNameRef.current = ''
     setState({
       status: 'idle',
       percent: 0,
@@ -125,6 +166,9 @@ export function useDownloader(outputDir: string) {
   }, [api])
 
   const reset = useCallback(() => {
+    batchTrackIds.current = []
+    pendingImports.current = []
+    playlistNameRef.current = ''
     setState({
       status: 'idle',
       percent: 0,

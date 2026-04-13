@@ -1,5 +1,5 @@
 import { app, BrowserWindow } from 'electron'
-import { spawn, ChildProcess } from 'node:child_process'
+import { spawn, execSync, ChildProcess } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import ffmpegStatic from 'ffmpeg-static'
@@ -133,12 +133,27 @@ export interface DownloadOptions {
 }
 
 let activeProcess: ChildProcess | null = null
-let isCancelling = false
+// Track the specific process that was cancelled rather than a boolean flag.
+// A boolean gets reset when the next download starts, causing the old (still-running)
+// process to emit events as if it completed normally.
+let cancelledProcess: ChildProcess | null = null
+
+function killProcess(proc: ChildProcess) {
+  const pid = proc.pid
+  if (!pid) return
+  if (process.platform === 'win32') {
+    // On Windows, kill() only terminates the direct child; yt-dlp may have spawned
+    // ffmpeg subprocesses that keep running. taskkill /F /T kills the whole tree.
+    try { execSync(`taskkill /F /T /PID ${pid}`, { stdio: 'ignore' }) } catch {}
+  } else {
+    try { process.kill(pid, 'SIGTERM') } catch {}
+  }
+}
 
 export function cancelDownload() {
   if (activeProcess) {
-    isCancelling = true
-    activeProcess.kill()
+    cancelledProcess = activeProcess
+    killProcess(activeProcess)
     activeProcess = null
   }
 }
@@ -178,7 +193,6 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
     env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
   })
   activeProcess = proc
-  isCancelling = false
 
   const stderrLines: string[] = []
   let playlistIndex: number | undefined
@@ -215,11 +229,11 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
   })
 
   proc.on('close', (code) => {
-    activeProcess = null
+    if (activeProcess === proc) activeProcess = null
 
-    // User explicitly cancelled — don't report error, don't report done
-    if (isCancelling) {
-      isCancelling = false
+    // User explicitly cancelled this specific process — don't report error or done
+    if (cancelledProcess === proc) {
+      cancelledProcess = null
       return
     }
 
@@ -233,6 +247,8 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
         for (const fileName of newMp3s) {
           win.webContents.send('download:done', { filePath: join(opts.outputDir, fileName) })
         }
+        // Signal that all files for this batch are accounted for
+        win.webContents.send('download:batch-done', { count: newMp3s.length })
       } else {
         // Nothing new — either --no-overwrites skipped it or something went wrong
         win.webContents.send('download:error', { message: 'No new tracks downloaded. The file may already exist.' })
@@ -246,8 +262,8 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
   })
 
   proc.on('error', (err) => {
-    activeProcess = null
-    isCancelling = false
+    if (activeProcess === proc) activeProcess = null
+    if (cancelledProcess === proc) { cancelledProcess = null; return }
     win.webContents.send('download:error', {
       message: `Failed to start yt-dlp: ${err.message}`,
     })
