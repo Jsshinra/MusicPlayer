@@ -153,10 +153,11 @@ export function NowPlayingPanel({ open, onClose }: { open: boolean; onClose: () 
       </div>
 
       {/* Scrollable body */}
-      <div className="flex-1 overflow-y-auto flex flex-col items-center px-8 pb-6 gap-6 min-h-0">
+      <div className="flex-1 overflow-y-auto min-h-0">
+        <div className="flex flex-col items-center justify-center min-h-full px-8 py-6 gap-6">
 
         {/* Artwork */}
-        <div className="w-full max-w-xs aspect-square rounded-2xl overflow-hidden bg-zinc-900 border border-zinc-800 flex items-center justify-center shrink-0 shadow-2xl mt-2">
+        <div className="w-[clamp(160px,38vh,320px)] aspect-square rounded-2xl overflow-hidden bg-zinc-900 border border-zinc-800 flex items-center justify-center shrink-0 shadow-2xl">
           {currentTrack?.artworkUrl ? (
             <img
               src={currentTrack.artworkUrl}
@@ -283,6 +284,7 @@ export function NowPlayingPanel({ open, onClose }: { open: boolean; onClose: () 
           </span>
         </div>
 
+        </div>
       </div>
     </div>
   );
