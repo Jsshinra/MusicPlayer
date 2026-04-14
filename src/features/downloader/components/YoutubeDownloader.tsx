@@ -45,12 +45,29 @@ function IconSearch() {
   )
 }
 
+/* ── Icons ── Spotify ────────────────────────────────────────────────────── */
+
+function IconSpotify() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm3.669 11.538a.498.498 0 0 1-.686.165c-1.879-1.147-4.243-1.407-7.028-.77a.499.499 0 0 1-.222-.973c3.048-.696 5.662-.397 7.77.892a.5.5 0 0 1 .166.686zm.979-2.178a.624.624 0 0 1-.858.205c-2.15-1.321-5.428-1.704-7.972-.932a.625.625 0 0 1-.362-1.194c2.905-.881 6.517-.454 8.986 1.063a.624.624 0 0 1 .206.858zm.084-2.268C10.154 5.56 5.9 5.419 3.438 6.166a.748.748 0 1 1-.434-1.432c2.825-.857 7.523-.692 10.492 1.07a.747.747 0 1 1-.764 1.288z" />
+    </svg>
+  )
+}
+
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
 function isPlaylistUrl(url: string): boolean {
   try {
     const u = new URL(url)
     return u.searchParams.has('list') || u.pathname.startsWith('/playlist')
+  } catch { return false }
+}
+
+function isSpotifyPlaylistUrl(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return u.hostname === 'open.spotify.com' && u.pathname.startsWith('/playlist/')
   } catch { return false }
 }
 
@@ -126,6 +143,95 @@ function PlaylistNotice({ name, onNameChange }: { name: string; onNameChange: (v
         placeholder="Playlist name (optional)"
         className="w-full rounded-md border border-amber-900/30 bg-amber-950/30 px-3 py-1.5 text-xs text-amber-100/80 placeholder:text-amber-900/60 outline-none focus:border-amber-800/60 transition-colors"
       />
+    </div>
+  )
+}
+
+type SpotifyFetchState =
+  | { status: 'idle' }
+  | { status: 'fetching' }
+  | { status: 'ready'; playlist: SpotifyPlaylist }
+  | { status: 'error'; message: string }
+
+function SpotifyNotice({
+  fetchState,
+  playlistName,
+  onNameChange,
+  onFetch,
+  onDownload,
+  isDownloading,
+}: {
+  fetchState: SpotifyFetchState
+  playlistName: string
+  onNameChange: (v: string) => void
+  onFetch: () => void
+  onDownload: () => void
+  isDownloading: boolean
+}) {
+  return (
+    <div className="rounded-lg border border-emerald-900/40 bg-emerald-950/20 px-4 py-3 space-y-3">
+      <div className="flex items-start gap-2.5">
+        <span className="mt-px shrink-0 text-emerald-500/80"><IconSpotify /></span>
+        <p className="text-xs text-emerald-200/70 leading-relaxed">
+          Spotify playlist detected — tracks will be searched on YouTube and downloaded as MP3.
+        </p>
+      </div>
+
+      {fetchState.status === 'idle' && (
+        <button
+          type="button"
+          onClick={onFetch}
+          className="w-full rounded-md border border-emerald-900/40 bg-emerald-950/30 py-1.5 text-xs font-medium text-emerald-200/80 hover:border-emerald-700/60 hover:text-emerald-100 transition-colors"
+        >
+          Load playlist info
+        </button>
+      )}
+
+      {fetchState.status === 'fetching' && (
+        <div className="flex items-center gap-2 text-xs text-emerald-400/70">
+          <span className="inline-block h-3 w-3 rounded-full border-2 border-emerald-700 border-t-emerald-400 animate-spin shrink-0" />
+          Fetching playlist…
+        </div>
+      )}
+
+      {fetchState.status === 'error' && (
+        <div className="space-y-1.5">
+          <p className="text-xs text-red-400/80">{fetchState.message}</p>
+          <button
+            type="button"
+            onClick={onFetch}
+            className="text-[10px] text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {fetchState.status === 'ready' && (
+        <div className="space-y-2.5">
+          <p className="text-xs text-emerald-300/60">
+            {fetchState.playlist.tracks.length} tracks found
+          </p>
+          <input
+            type="text"
+            value={playlistName}
+            onChange={(e) => onNameChange(e.currentTarget.value)}
+            placeholder="Playlist name"
+            className="w-full rounded-md border border-emerald-900/30 bg-emerald-950/30 px-3 py-1.5 text-xs text-emerald-100/80 placeholder:text-emerald-900/60 outline-none focus:border-emerald-700/60 transition-colors"
+          />
+          <button
+            type="button"
+            onClick={onDownload}
+            disabled={isDownloading}
+            className="w-full rounded-md border border-emerald-800/50 bg-emerald-900/30 py-2 text-xs font-medium text-emerald-200 hover:border-emerald-600/60 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <span className="flex items-center justify-center gap-2">
+              <IconDownload />
+              Download {fetchState.playlist.tracks.length} tracks
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   )
 }
@@ -229,6 +335,9 @@ export function YoutubeDownloader() {
   const [url, setUrl] = useState('')
   const [playlistName, setPlaylistName] = useState('')
 
+  // Spotify state
+  const [spotifyFetchState, setSpotifyFetchState] = useState<SpotifyFetchState>({ status: 'idle' })
+
   // Search mode state
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(false)
@@ -240,18 +349,58 @@ export function YoutubeDownloader() {
     window.downloadAPI.getMusicDir().then(setOutputDir).catch(() => {})
   }, [])
 
-  const { state, start, cancel, reset } = useDownloader(outputDir)
+  const { state, start, startSpotify, cancel, reset } = useDownloader(outputDir)
+
+  // Reset Spotify state when URL changes
+  const handleUrlChange = (newUrl: string) => {
+    setUrl(newUrl)
+    if (!isSpotifyPlaylistUrl(newUrl)) {
+      setSpotifyFetchState({ status: 'idle' })
+    }
+  }
 
   // ── URL mode ──────────────────────────────────────────────────────────────
   const handleUrlSubmit = (e: FormEvent) => {
     e.preventDefault()
     const trimmed = url.trim()
     if (!trimmed || state.status === 'downloading') return
+    // Spotify URLs are handled separately — clicking Download triggers the Spotify flow
+    if (isSpotifyPlaylistUrl(trimmed)) return
     start(trimmed, playlistName.trim() || undefined)
   }
 
-  const handleCancel = () => { cancel(); setUrl(''); setPlaylistName('') }
-  const handleReset  = () => { reset();  setUrl(''); setPlaylistName('') }
+  const handleCancel = () => {
+    cancel()
+    setUrl('')
+    setPlaylistName('')
+    setSpotifyFetchState({ status: 'idle' })
+  }
+  const handleReset = () => {
+    reset()
+    setUrl('')
+    setPlaylistName('')
+    setSpotifyFetchState({ status: 'idle' })
+  }
+
+  // ── Spotify ───────────────────────────────────────────────────────────────
+  const handleSpotifyFetch = async () => {
+    setSpotifyFetchState({ status: 'fetching' })
+    try {
+      const playlist = await window.spotifyAPI.scrapePlaylist(url.trim())
+      setPlaylistName(playlist.name)
+      setSpotifyFetchState({ status: 'ready', playlist })
+    } catch (err) {
+      setSpotifyFetchState({
+        status: 'error',
+        message: err instanceof Error ? err.message : 'Failed to fetch playlist.',
+      })
+    }
+  }
+
+  const handleSpotifyDownload = () => {
+    if (spotifyFetchState.status !== 'ready') return
+    startSpotify(spotifyFetchState.playlist.tracks, playlistName.trim() || spotifyFetchState.playlist.name)
+  }
 
   // ── Search mode ───────────────────────────────────────────────────────────
   const handleSearch = async (e: FormEvent) => {
@@ -289,7 +438,7 @@ export function YoutubeDownloader() {
           <h2 className="text-base font-semibold tracking-tight text-white">YouTube Download</h2>
         </div>
         <p className="text-xs text-zinc-600">
-          Search for a song or paste a URL to download it as MP3 into your library.
+          Search for a song, paste a YouTube URL, or paste a Spotify playlist link to download as MP3.
         </p>
       </div>
 
@@ -331,8 +480,8 @@ export function YoutubeDownloader() {
                 <input
                   type="url"
                   value={url}
-                  onChange={(e) => setUrl(e.currentTarget.value)}
-                  placeholder="https://youtube.com/watch?v=…"
+                  onChange={(e) => handleUrlChange(e.currentTarget.value)}
+                  placeholder="https://youtube.com/watch?v=… or Spotify playlist URL"
                   disabled={state.status === 'downloading'}
                   className="flex-1 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-zinc-600 disabled:opacity-40 transition-colors"
                 />
@@ -341,7 +490,7 @@ export function YoutubeDownloader() {
                     className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white transition-colors">
                     <IconX /> Cancel
                   </button>
-                ) : (
+                ) : !isSpotifyPlaylistUrl(url) && (
                   <button type="submit" disabled={!url.trim()}
                     className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
                     <IconDownload /> Download
@@ -349,7 +498,18 @@ export function YoutubeDownloader() {
                 )}
               </form>
 
-              {state.status === 'idle' && isPlaylistUrl(url) && (
+              {state.status !== 'downloading' && isSpotifyPlaylistUrl(url) && (
+                <SpotifyNotice
+                  fetchState={spotifyFetchState}
+                  playlistName={playlistName}
+                  onNameChange={setPlaylistName}
+                  onFetch={handleSpotifyFetch}
+                  onDownload={handleSpotifyDownload}
+                  isDownloading={false}
+                />
+              )}
+
+              {state.status === 'idle' && !isSpotifyPlaylistUrl(url) && isPlaylistUrl(url) && (
                 <PlaylistNotice name={playlistName} onNameChange={setPlaylistName} />
               )}
             </div>

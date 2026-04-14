@@ -1,6 +1,6 @@
 import { app, BrowserWindow } from 'electron'
 import { spawn, execSync, ChildProcess } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import ffmpegStatic from 'ffmpeg-static'
 import YTDlpWrap from 'yt-dlp-wrap'
@@ -290,5 +290,155 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
     win.webContents.send('download:error', {
       message: `Failed to start yt-dlp: ${err.message}`,
     })
+  })
+}
+
+// ── Spotify batch downloader ──────────────────────────────────────────────────
+
+export function startSpotifyDownload(
+  tracks: Array<{ title: string; artist: string }>,
+  outputDir: string,
+  win: BrowserWindow
+): void {
+  if (activeProcess) {
+    win.webContents.send('download:error', { message: 'A download is already in progress.' })
+    return
+  }
+
+  const ytdlp = getYtdlpPath()
+  const ffmpeg = getFfmpegPath()
+  const totalTracks = tracks.length
+
+  // One ytsearch1 query per line
+  const batchPath = join(app.getPath('userData'), `spotify-batch-${Date.now()}.txt`)
+  const queries = tracks
+    .map((t) => `ytsearch1:${t.artist ? `${t.artist} - ` : ''}${t.title}`)
+    .join('\n')
+  writeFileSync(batchPath, queries, 'utf8')
+
+  const args = [
+    '--extract-audio',
+    '--audio-format', 'mp3',
+    '--audio-quality', '0',
+    '--no-overwrites',
+    '--embed-metadata',
+    '--embed-thumbnail',
+    '--convert-thumbnails', 'jpg',
+    '--progress',
+    '--newline',
+    '--ffmpeg-location', ffmpeg,
+    '-o', join(outputDir, '%(title)s.%(ext)s'),
+    '--batch-file', batchPath,
+  ]
+
+  const existingMp3s = new Set(
+    readdirSync(outputDir).filter((f) => f.toLowerCase().endsWith('.mp3'))
+  )
+
+  const proc = spawn(ytdlp, args, {
+    shell: false,
+    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+  })
+  activeProcess = proc
+
+  const stderrLines: string[] = []
+  const alreadyDownloaded: string[] = []
+  // Count completed tracks by watching for audio extraction completion
+  let completedTracks = 0
+
+  proc.stdout.on('data', (chunk: Buffer) => {
+    for (const rawLine of chunk.toString('utf8').split('\n')) {
+      const line = rawLine.trimEnd()
+      if (!line) continue
+
+      // A track finished extraction — advance the counter
+      if (line.startsWith('[ExtractAudio] Destination:')) {
+        completedTracks++
+        // Send a synthetic 100% progress pulse so the UI counter updates
+        win.webContents.send('download:progress', {
+          percent: 100,
+          speed: '',
+          eta: '',
+          playlistIndex: completedTracks,
+          playlistCount: totalTracks,
+        })
+      }
+
+      // Track skipped because the file already exists
+      const alreadyMatch = ALREADY_DOWNLOADED_RE.exec(line)
+      if (alreadyMatch) {
+        alreadyDownloaded.push(alreadyMatch[1])
+        completedTracks++
+        win.webContents.send('download:progress', {
+          percent: 100,
+          speed: '',
+          eta: '',
+          playlistIndex: completedTracks,
+          playlistCount: totalTracks,
+        })
+      }
+
+      const progress = parseProgress(line)
+      if (progress) {
+        win.webContents.send('download:progress', {
+          ...progress,
+          playlistIndex: completedTracks + 1,
+          playlistCount: totalTracks,
+        })
+      }
+    }
+  })
+
+  proc.stderr.on('data', (chunk: Buffer) => {
+    const text = chunk.toString().trim()
+    if (text) stderrLines.push(text)
+  })
+
+  proc.on('close', (code) => {
+    if (activeProcess === proc) activeProcess = null
+
+    try { unlinkSync(batchPath) } catch { /* already gone */ }
+
+    if (cancelledProcess === proc) {
+      cancelledProcess = null
+      return
+    }
+
+    const newMp3s = readdirSync(outputDir)
+      .filter((f) => f.toLowerCase().endsWith('.mp3') && !existingMp3s.has(f))
+
+    for (const fileName of newMp3s) {
+      win.webContents.send('download:done', { filePath: join(outputDir, fileName) })
+    }
+
+    for (const filePath of alreadyDownloaded) {
+      if (existsSync(filePath) && filePath.toLowerCase().endsWith('.mp3')) {
+        win.webContents.send('download:done', { filePath })
+      }
+    }
+
+    const totalEmitted = newMp3s.length + alreadyDownloaded.filter(
+      (p) => existsSync(p) && p.toLowerCase().endsWith('.mp3')
+    ).length
+
+    if (totalEmitted > 0) {
+      win.webContents.send('download:batch-done', { count: totalEmitted })
+    } else if (code !== 0) {
+      const detail = stderrLines.length > 0
+        ? stderrLines[stderrLines.length - 1]
+        : 'Check the URL or try again.'
+      win.webContents.send('download:error', { message: detail })
+    } else {
+      win.webContents.send('download:error', {
+        message: 'No new tracks downloaded. The files may already exist.',
+      })
+    }
+  })
+
+  proc.on('error', (err) => {
+    if (activeProcess === proc) activeProcess = null
+    if (cancelledProcess === proc) { cancelledProcess = null; return }
+    try { unlinkSync(batchPath) } catch { /* already gone */ }
+    win.webContents.send('download:error', { message: `Failed to start yt-dlp: ${err.message}` })
   })
 }

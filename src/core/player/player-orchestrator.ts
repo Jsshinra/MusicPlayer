@@ -255,11 +255,13 @@ export class PlayerOrchestrator {
   }
 
   public async pause(): Promise<void> {
+    if (!this.activeSource) return;
     await this.activeProvider.pause();
     await this.syncStoreWithProvider();
   }
 
   public async resume(): Promise<void> {
+    if (!this.activeSource) return;
     await this.activeProvider.resume();
     await this.syncStoreWithProvider();
   }

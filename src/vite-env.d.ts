@@ -9,6 +9,16 @@ interface TrackMeta {
   artworkPath?: string
 }
 
+interface SpotifyTrack {
+  title: string
+  artist: string
+}
+
+interface SpotifyPlaylist {
+  name: string
+  tracks: SpotifyTrack[]
+}
+
 interface YoutubeSearchResult {
   id: string
   title: string
@@ -20,6 +30,9 @@ interface YoutubeSearchResult {
 }
 
 interface Window {
+  spotifyAPI: {
+    scrapePlaylist(url: string): Promise<SpotifyPlaylist>
+  }
   mediaAPI: {
     onPlayPause(cb: () => void): void
     onNext(cb: () => void): void
@@ -59,6 +72,7 @@ interface Window {
     getMusicDir(): Promise<string>
     search(query: string, count: number): Promise<YoutubeSearchResult[]>
     start(url: string, outputDir: string): void
+    startSpotify(tracks: SpotifyTrack[], outputDir: string): void
     cancel(): void
     onProgress(cb: (data: { percent: number; speed: string; eta: string; playlistIndex?: number; playlistCount?: number }) => void): void
     onDone(cb: (data: { filePath: string }) => void): void

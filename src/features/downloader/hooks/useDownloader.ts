@@ -142,6 +142,22 @@ export function useDownloader(outputDir: string) {
     api.start(url, outputDir)
   }, [api, outputDir])
 
+  const startSpotify = useCallback((tracks: SpotifyTrack[], playlistName: string) => {
+    pendingImports.current = []
+
+    const trimmedName = playlistName.trim()
+    if (trimmedName) {
+      const id = crypto.randomUUID()
+      pendingPlaylistId.current = id
+      useAppStore.getState().createPlaylist(trimmedName, [], undefined, id)
+    } else {
+      pendingPlaylistId.current = null
+    }
+
+    setState({ ...IDLE_STATE, status: 'downloading' })
+    api.startSpotify(tracks, outputDir)
+  }, [api, outputDir])
+
   const cancel = useCallback(() => {
     api.cancel()
     pendingImports.current = []
@@ -163,5 +179,5 @@ export function useDownloader(outputDir: string) {
     setState(IDLE_STATE)
   }, [])
 
-  return { state, start, cancel, reset }
+  return { state, start, startSpotify, cancel, reset }
 }

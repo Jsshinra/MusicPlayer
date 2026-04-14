@@ -6,7 +6,9 @@ import {
   cancelDownload,
   checkDependencies,
   searchYoutube,
+  startSpotifyDownload,
 } from './downloader'
+import { scrapeSpotifyPlaylist } from './spotify-scraper'
 import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir } from './library-handler'
 import {
   initWhisperCache,
@@ -145,6 +147,16 @@ ipcMain.on('download:start', (_event, { url, outputDir }: { url: string; outputD
 })
 
 ipcMain.on('download:cancel', () => cancelDownload())
+
+ipcMain.handle('spotify:scrape-playlist', (_e, url: string) =>
+  scrapeSpotifyPlaylist(url)
+)
+
+ipcMain.on('download:start-spotify', (_event, { tracks, outputDir }: { tracks: Array<{ title: string; artist: string }>; outputDir: string }) => {
+  if (!win) return
+  try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
+  startSpotifyDownload(tracks, outputDir, win)
+})
 
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 

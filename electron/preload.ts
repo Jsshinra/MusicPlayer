@@ -99,6 +99,12 @@ contextBridge.exposeInMainWorld('voiceAPI', {
   },
 })
 
+// Spotify API
+contextBridge.exposeInMainWorld('spotifyAPI', {
+  scrapePlaylist: (url: string) =>
+    ipcRenderer.invoke('spotify:scrape-playlist', url),
+})
+
 // Typed download API
 contextBridge.exposeInMainWorld('downloadAPI', {
   checkDeps: (): Promise<{ ytdlp: boolean; ffmpeg: boolean }> =>
@@ -115,6 +121,9 @@ contextBridge.exposeInMainWorld('downloadAPI', {
 
   cancel: (): void =>
     ipcRenderer.send('download:cancel'),
+
+  startSpotify: (tracks: Array<{ title: string; artist: string }>, outputDir: string): void =>
+    ipcRenderer.send('download:start-spotify', { tracks, outputDir }),
 
   onProgress: (cb: (data: { percent: number; speed: string; eta: string }) => void) => {
     ipcRenderer.on('download:progress', (_e, data) => cb(data))
