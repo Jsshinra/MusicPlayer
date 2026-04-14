@@ -5,6 +5,7 @@ import { LocalLibrarySection } from "../../features/library/components/LocalLibr
 import { RecentTracksSection } from "../../features/library/components/RecentTracksSection";
 import { QueueSection } from "../../features/library/components/QueueSection";
 import { YoutubeDownloader } from "../../features/downloader/components/YoutubeDownloader";
+import { SpotifyDownloader } from "../../features/downloader/components/SpotifyDownloader";
 import { PlaylistDetailView } from "../../features/playlists/components/PlaylistDetailView";
 import { CreatePlaylistModal } from "../../features/playlists/components/CreatePlaylistModal";
 import { SettingsView } from "../../features/settings/components/SettingsView";
@@ -17,7 +18,7 @@ import { useAppStore } from "../store/useAppStore";
 import { useVoiceSearch } from "../../features/voice/hooks/useVoiceSearch";
 import { playerOrchestrator } from "../../core/player/player-orchestrator";
 
-export type ActiveView = "library" | "recents" | "queue" | "download" | "playlist-detail" | "settings";
+export type ActiveView = "library" | "recents" | "queue" | "download" | "spotify-download" | "playlist-detail" | "settings";
 
 export default function AppLayout() {
   const [activeView, setActiveView] = useState<ActiveView>("library");
@@ -153,6 +154,9 @@ export default function AppLayout() {
           {/* Always mounted so the download:done listener survives view changes */}
           <div style={{ display: activeView === "download" ? undefined : "none" }}>
             <YoutubeDownloader />
+          </div>
+          <div style={{ display: activeView === "spotify-download" ? undefined : "none" }}>
+            <SpotifyDownloader />
           </div>
         </main>
         <PlayerBar onExpandNowPlaying={() => setIsNowPlayingOpen(true)} />
