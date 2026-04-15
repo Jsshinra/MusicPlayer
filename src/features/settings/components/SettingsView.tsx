@@ -12,6 +12,17 @@ const ACCENT_PRESETS = [
   { label: 'Cyan',   value: '#06b6d4' },
 ]
 
+const BG_PRESETS = [
+  { label: 'Negro',         value: '#000000' },
+  { label: 'Zinc',          value: '#09090b' },
+  { label: 'Noche azul',    value: '#050d1a' },
+  { label: 'Noche morada',  value: '#0d0520' },
+  { label: 'Noche verde',   value: '#041a0a' },
+  { label: 'Noche roja',    value: '#1a0505' },
+  { label: 'Noche cálida',  value: '#120d00' },
+  { label: 'Grafito',       value: '#111111' },
+]
+
 const LANGUAGES = [
   { code: 'es-ES', label: 'Spanish (Spain)' },
   { code: 'es-AR', label: 'Spanish (Argentina)' },
@@ -68,6 +79,7 @@ export function SettingsView() {
   const voiceSearchLang     = useAppStore((s) => s.voiceSearchLang)
   const voiceMicDeviceId    = useAppStore((s) => s.voiceMicDeviceId)
   const accentColor         = useAppStore((s) => s.accentColor)
+  const bgColor             = useAppStore((s) => s.bgColor)
   const uiDensity           = useAppStore((s) => s.uiDensity)
 
   const setVoiceSearchEnabled = useAppStore((s) => s.setVoiceSearchEnabled)
@@ -75,6 +87,7 @@ export function SettingsView() {
   const setVoiceSearchLang    = useAppStore((s) => s.setVoiceSearchLang)
   const setVoiceMicDeviceId   = useAppStore((s) => s.setVoiceMicDeviceId)
   const setAccentColor        = useAppStore((s) => s.setAccentColor)
+  const setBgColor            = useAppStore((s) => s.setBgColor)
   const setUiDensity          = useAppStore((s) => s.setUiDensity)
 
   const [capturing, setCapturing] = useState(false)
@@ -242,6 +255,29 @@ export function SettingsView() {
                       backgroundColor: preset.value,
                       boxShadow: accentColor === preset.value
                         ? `0 0 0 2px #09090b, 0 0 0 4px ${preset.value}`
+                        : 'none',
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Background color */}
+            <div className="px-5 py-4">
+              <p className="text-sm text-zinc-200 mb-3">Color de fondo</p>
+              <p className="text-xs text-zinc-600 mb-3">Cambia el color base de la interfaz</p>
+              <div className="flex gap-2.5 flex-wrap">
+                {BG_PRESETS.map((preset) => (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    title={preset.label}
+                    onClick={() => setBgColor(preset.value)}
+                    className="h-7 w-7 rounded-full transition-all border border-zinc-700"
+                    style={{
+                      backgroundColor: preset.value,
+                      boxShadow: bgColor === preset.value
+                        ? `0 0 0 2px #09090b, 0 0 0 4px #71717a`
                         : 'none',
                     }}
                   />

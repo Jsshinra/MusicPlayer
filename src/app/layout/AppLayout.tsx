@@ -28,7 +28,8 @@ export default function AppLayout() {
 
   const voiceSearchEnabled  = useAppStore((s) => s.voiceSearchEnabled);
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey);
-  const accentColor         = useAppStore((s) => s.accentColor);
+  const accentColor         = useAppStore((s) => s.accentColor)
+  const bgColor             = useAppStore((s) => s.bgColor);
   const libraryTracks        = useAppStore((s) => s.libraryTracks);
   const removeLibraryTracks  = useAppStore((s) => s.removeLibraryTracks);
   const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
@@ -129,12 +130,16 @@ export default function AppLayout() {
   }, [accentColor])
 
   useEffect(() => {
+    document.documentElement.style.setProperty('--bg', bgColor)
+  }, [bgColor])
+
+  useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleKeyDown])
 
   return (
-    <div className="relative flex h-screen overflow-hidden bg-black text-white gap-3 p-3">
+    <div className="relative flex h-screen overflow-hidden text-white gap-3 p-3" style={{ backgroundColor: bgColor }}>
       <AmbientGlow />
       <Sidebar
         activeView={activeView}

@@ -39,6 +39,7 @@ interface AppState {
   voiceSearchLang: string;
   voiceMicDeviceId: string;
   accentColor: string;
+  bgColor: string;
   uiDensity: 'compact' | 'normal';
 
   setSource: (source: SourceType) => void;
@@ -68,6 +69,7 @@ interface AppState {
   setVoiceSearchLang: (lang: string) => void;
   setVoiceMicDeviceId: (id: string) => void;
   setAccentColor: (color: string) => void;
+  setBgColor: (color: string) => void;
   setUiDensity: (density: 'compact' | 'normal') => void;
 }
  
@@ -94,6 +96,7 @@ export const useAppStore = create<AppState>()(
       voiceSearchLang: 'es-ES',
       voiceMicDeviceId: '',
       accentColor: '#ffffff',
+      bgColor: '#000000',
       uiDensity: 'normal' as const,
  
       setSource: (source) => set({ source }),
@@ -178,6 +181,7 @@ export const useAppStore = create<AppState>()(
       setVoiceSearchLang: (voiceSearchLang) => set({ voiceSearchLang }),
       setVoiceMicDeviceId: (voiceMicDeviceId) => set({ voiceMicDeviceId }),
       setAccentColor: (accentColor) => set({ accentColor }),
+      setBgColor: (bgColor) => set({ bgColor }),
       setUiDensity: (uiDensity) => set({ uiDensity }),
     }),
     {
@@ -226,6 +230,7 @@ export const useAppStore = create<AppState>()(
           voiceSearchLang: state.voiceSearchLang,
           voiceMicDeviceId: state.voiceMicDeviceId,
           accentColor: state.accentColor,
+          bgColor: state.bgColor,
           uiDensity: state.uiDensity,
         };
       },
