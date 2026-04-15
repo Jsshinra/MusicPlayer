@@ -31,6 +31,12 @@ interface YoutubeSearchResult {
 }
 
 interface Window {
+  updaterAPI: {
+    onUpdateAvailable(cb: () => void): void
+    onUpdateDownloaded(cb: () => void): void
+    install(): void
+    removeAllListeners(): void
+  }
   discordAPI: {
     update(track: { title: string; artist?: string; progressMs: number; durationMs: number; youtubeId?: string } | null, playing: boolean): void
     setEnabled(value: boolean): void

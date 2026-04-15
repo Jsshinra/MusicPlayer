@@ -125,6 +125,23 @@ contextBridge.exposeInMainWorld('discordAPI', {
   },
 })
 
+// Auto-updater API
+contextBridge.exposeInMainWorld('updaterAPI', {
+  onUpdateAvailable: (cb: () => void): void => {
+    ipcRenderer.on('updater:update-available', cb)
+  },
+  onUpdateDownloaded: (cb: () => void): void => {
+    ipcRenderer.on('updater:update-downloaded', cb)
+  },
+  install: (): void => {
+    ipcRenderer.send('updater:install')
+  },
+  removeAllListeners: (): void => {
+    ipcRenderer.removeAllListeners('updater:update-available')
+    ipcRenderer.removeAllListeners('updater:update-downloaded')
+  },
+})
+
 // Spotify API
 contextBridge.exposeInMainWorld('spotifyAPI', {
   scrapePlaylist: (url: string) =>

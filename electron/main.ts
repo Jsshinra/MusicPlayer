@@ -1,4 +1,5 @@
 import { app, BrowserWindow, globalShortcut, ipcMain, protocol } from 'electron'
+import { autoUpdater } from 'electron-updater'
 import { extname, join, resolve } from 'node:path'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import {
@@ -202,6 +203,33 @@ ipcMain.on('discord:set-enabled', (_e, value: boolean) => {
   setDiscordEnabled(value)
 })
 
+// ── Auto-updater ──────────────────────────────────────────────────────────────
+
+function initAutoUpdater() {
+  if (!app.isPackaged) return // solo en la app instalada, no en dev
+
+  autoUpdater.autoDownload = true
+  autoUpdater.autoInstallOnAppQuit = true
+
+  autoUpdater.on('update-available', () => {
+    win?.webContents.send('updater:update-available')
+  })
+
+  autoUpdater.on('update-downloaded', () => {
+    win?.webContents.send('updater:update-downloaded')
+  })
+
+  autoUpdater.on('error', (err) => {
+    console.error('[updater] error:', err.message)
+  })
+
+  autoUpdater.checkForUpdates().catch(() => {/* sin conexión — ignorar */})
+}
+
+ipcMain.on('updater:install', () => {
+  autoUpdater.quitAndInstall()
+})
+
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
@@ -217,6 +245,7 @@ app.whenReady().then(() => {
   })
 
   createWindow()
+  initAutoUpdater()
 
   // ── Media key global shortcuts ────────────────────────────────────────────
   globalShortcut.register('MediaPlayPause', () => win?.webContents.send('media:play-pause'))

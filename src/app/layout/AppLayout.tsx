@@ -26,6 +26,7 @@ export default function AppLayout() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; key: number } | null>(null);
+  const [updateState, setUpdateState] = useState<'idle' | 'downloading' | 'ready'>('idle');
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = (message: string) => {
@@ -64,6 +65,13 @@ export default function AppLayout() {
     if (voiceState.status !== 'idle') return
     void startVoice()
   }, [voiceSearchEnabled, voiceState.status, startVoice])
+
+  // Auto-updater listeners
+  useEffect(() => {
+    window.updaterAPI.onUpdateAvailable(() => setUpdateState('downloading'))
+    window.updaterAPI.onUpdateDownloaded(() => setUpdateState('ready'))
+    return () => window.updaterAPI.removeAllListeners()
+  }, [])
 
   // On startup: remove any tracks whose file no longer exists on disk.
   useEffect(() => {
@@ -220,6 +228,27 @@ export default function AppLayout() {
               <path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"/>
             </svg>
             {toast.message}
+          </div>
+        )}
+        {updateState === 'downloading' && (
+          <div className="flex items-center justify-between gap-3 border-t border-zinc-800 bg-zinc-900 px-4 py-2 text-xs text-zinc-400">
+            <div className="flex items-center gap-2">
+              <svg className="animate-spin shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+              </svg>
+              Descargando actualización...
+            </div>
+          </div>
+        )}
+        {updateState === 'ready' && (
+          <div className="flex items-center justify-between gap-3 border-t border-zinc-700 bg-zinc-900 px-4 py-2 text-xs">
+            <span className="text-zinc-300">Nueva versión lista para instalar</span>
+            <button
+              onClick={() => window.updaterAPI.install()}
+              className="rounded-full bg-white px-3 py-1 text-xs font-medium text-black hover:bg-zinc-200 transition-colors"
+            >
+              Instalar y reiniciar
+            </button>
           </div>
         )}
         <PlayerBar onExpandNowPlaying={() => setIsNowPlayingOpen(true)} />
