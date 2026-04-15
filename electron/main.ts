@@ -16,6 +16,13 @@ import {
   transcribeAudio,
   isWhisperLoaded,
 } from './whisper-handler'
+import {
+  initDiscord,
+  updateDiscordActivity,
+  setDiscordEnabled,
+  destroyDiscord,
+} from './discord-handler'
+import type { DiscordTrack } from './discord-handler'
 
 process.env.DIST = join(__dirname, '../dist')
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST!, '../public')
@@ -69,6 +76,7 @@ ipcMain.on('store:remove', (event, key: string) => {
 
 function createWindow() {
   win = new BrowserWindow({
+    title: 'Lumen',
     width: 1024,
     height: 768,
     icon: join(__dirname, '../build/icon.ico'),
@@ -158,10 +166,21 @@ ipcMain.on('download:start-spotify', (_event, { tracks, outputDir }: { tracks: A
   startSpotifyDownload(tracks, outputDir, win)
 })
 
+// ── Discord Rich Presence ─────────────────────────────────────────────────────
+
+ipcMain.on('discord:update', (_e, { track, playing }: { track: DiscordTrack | null; playing: boolean }) => {
+  void updateDiscordActivity(track, playing)
+})
+
+ipcMain.on('discord:set-enabled', (_e, value: boolean) => {
+  setDiscordEnabled(value)
+})
+
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
   initWhisperCache(app.getPath('userData'))
+  void initDiscord()
 
   protocol.registerFileProtocol('file', (request, callback) => {
     const url = request.url.replace('file:///', '')
@@ -182,6 +201,7 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   cancelDownload()
+  destroyDiscord()
   musicDirWatcher?.close()
   globalShortcut.unregisterAll()
 })

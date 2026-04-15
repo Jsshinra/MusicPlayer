@@ -29,7 +29,11 @@ export default function AppLayout() {
   const voiceSearchEnabled  = useAppStore((s) => s.voiceSearchEnabled);
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey);
   const accentColor         = useAppStore((s) => s.accentColor)
-  const bgColor             = useAppStore((s) => s.bgColor);
+  const bgColor             = useAppStore((s) => s.bgColor)
+  const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
+  const currentTrackForRpc  = useAppStore((s) => s.currentTrack)
+  const playbackStateForRpc = useAppStore((s) => s.playbackState)
+  const progressMsForRpc    = useAppStore((s) => s.progressMs);
   const libraryTracks        = useAppStore((s) => s.libraryTracks);
   const removeLibraryTracks  = useAppStore((s) => s.removeLibraryTracks);
   const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
@@ -96,6 +100,7 @@ export default function AppLayout() {
           uri: localPathToFileUri(r.value.path),
           localPath: r.value.path,
           artworkUrl: r.value.artworkPath ? localPathToFileUri(r.value.artworkPath) : undefined,
+          youtubeId: r.value.youtubeId,
         }))
       if (newTracks.length > 0) appendLibraryTracks(newTracks)
     })
@@ -132,6 +137,30 @@ export default function AppLayout() {
   useEffect(() => {
     document.documentElement.style.setProperty('--bg', bgColor)
   }, [bgColor])
+
+  // Discord Rich Presence — sync enabled/disabled state to main process
+  useEffect(() => {
+    window.discordAPI.setEnabled(discordRpcEnabled)
+  }, [discordRpcEnabled])
+
+  // Discord Rich Presence — send update when track or playback state changes
+  useEffect(() => {
+    if (!discordRpcEnabled) return
+    window.discordAPI.update(
+      currentTrackForRpc
+        ? {
+            title: currentTrackForRpc.title,
+            artist: currentTrackForRpc.artist,
+            progressMs: progressMsForRpc,
+            durationMs: currentTrackForRpc.durationMs,
+            youtubeId: currentTrackForRpc.youtubeId,
+          }
+        : null,
+      playbackStateForRpc === 'playing'
+    )
+  // progressMs is intentionally excluded — we only re-send on track/state change
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTrackForRpc?.id, playbackStateForRpc, discordRpcEnabled])
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)

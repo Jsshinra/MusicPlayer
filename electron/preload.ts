@@ -99,6 +99,16 @@ contextBridge.exposeInMainWorld('voiceAPI', {
   },
 })
 
+// Discord Rich Presence API
+contextBridge.exposeInMainWorld('discordAPI', {
+  update: (track: { title: string; artist?: string; progressMs: number; durationMs: number; youtubeId?: string } | null, playing: boolean): void => {
+    ipcRenderer.send('discord:update', { track, playing })
+  },
+  setEnabled: (value: boolean): void => {
+    ipcRenderer.send('discord:set-enabled', value)
+  },
+})
+
 // Spotify API
 contextBridge.exposeInMainWorld('spotifyAPI', {
   scrapePlaylist: (url: string) =>

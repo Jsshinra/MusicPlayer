@@ -24,6 +24,7 @@ function trackMetaToTrack(meta: TrackMeta): Track {
     uri: localPathToFileUri(meta.path),
     localPath: meta.path,
     artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
+    youtubeId: meta.youtubeId,
   };
 }
 
@@ -87,6 +88,7 @@ export function useLocalLibrary(): UseLocalLibraryResult {
           uri: localPathToFileUri(meta.path),
           localPath: meta.path,
           artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
+          youtubeId: meta.youtubeId,
         };
         return track;
       })

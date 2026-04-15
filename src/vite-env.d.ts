@@ -7,6 +7,7 @@ interface TrackMeta {
   album?: string
   durationMs: number
   artworkPath?: string
+  youtubeId?: string
 }
 
 interface SpotifyTrack {
@@ -30,6 +31,10 @@ interface YoutubeSearchResult {
 }
 
 interface Window {
+  discordAPI: {
+    update(track: { title: string; artist?: string; progressMs: number; durationMs: number; youtubeId?: string } | null, playing: boolean): void
+    setEnabled(value: boolean): void
+  }
   spotifyAPI: {
     scrapePlaylist(url: string): Promise<SpotifyPlaylist>
   }

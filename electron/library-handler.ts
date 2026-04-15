@@ -14,6 +14,7 @@ export interface TrackMeta {
   durationMs: number
   /** Absolute path to the cached artwork file on disk (persists across sessions) */
   artworkPath?: string
+  youtubeId?: string
 }
 
 // ── Music app folder ──────────────────────────────────────────────────────────
@@ -128,6 +129,18 @@ async function readMeta(filePath: string): Promise<TrackMeta> {
       }
     }
 
+    // yt-dlp embeds the YouTube URL in the comment or purl tag
+    const ytUrlSources = [
+      common.comment,
+      (common as Record<string, unknown>).purl as string | undefined,
+    ]
+    let youtubeId: string | undefined
+    for (const src of ytUrlSources) {
+      if (!src) continue
+      const match = /(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(src)
+      if (match) { youtubeId = match[1]; break }
+    }
+
     return {
       path: targetPath,
       title: cleanTitle(common.title?.trim() || titleFromPath(targetPath)),
@@ -135,6 +148,7 @@ async function readMeta(filePath: string): Promise<TrackMeta> {
       album: common.album?.trim() || undefined,
       durationMs: format.duration ? Math.floor(format.duration * 1000) : 0,
       artworkPath,
+      youtubeId,
     }
   } catch {
     return {

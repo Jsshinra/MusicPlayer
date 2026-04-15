@@ -41,6 +41,7 @@ interface AppState {
   accentColor: string;
   bgColor: string;
   uiDensity: 'compact' | 'normal';
+  discordRpcEnabled: boolean;
 
   setSource: (source: SourceType) => void;
   setPlaybackState: (state: PlaybackState) => void;
@@ -71,6 +72,7 @@ interface AppState {
   setAccentColor: (color: string) => void;
   setBgColor: (color: string) => void;
   setUiDensity: (density: 'compact' | 'normal') => void;
+  setDiscordRpcEnabled: (enabled: boolean) => void;
 }
  
 export const useAppStore = create<AppState>()(
@@ -98,6 +100,7 @@ export const useAppStore = create<AppState>()(
       accentColor: '#ffffff',
       bgColor: '#000000',
       uiDensity: 'normal' as const,
+      discordRpcEnabled: true,
  
       setSource: (source) => set({ source }),
       setPlaybackState: (playbackState) => set({ playbackState }),
@@ -183,6 +186,7 @@ export const useAppStore = create<AppState>()(
       setAccentColor: (accentColor) => set({ accentColor }),
       setBgColor: (bgColor) => set({ bgColor }),
       setUiDensity: (uiDensity) => set({ uiDensity }),
+      setDiscordRpcEnabled: (discordRpcEnabled) => set({ discordRpcEnabled }),
     }),
     {
       name: "music-player-store",
@@ -232,6 +236,7 @@ export const useAppStore = create<AppState>()(
           accentColor: state.accentColor,
           bgColor: state.bgColor,
           uiDensity: state.uiDensity,
+          discordRpcEnabled: state.discordRpcEnabled,
         };
       },
       merge: (persistedState, currentState) => {

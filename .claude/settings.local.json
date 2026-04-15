@@ -6,7 +6,8 @@
       "Bash(ls /c/Users/nacho/Documents/GitHub/MusicPlayer/*.config.*)",
       "Bash(xargs grep:*)",
       "Bash(npm run:*)",
-      "Bash(npx vite:*)"
+      "Bash(npx vite:*)",
+      "Bash(node -e \"const p = require\\('./package.json'\\); console.log\\('name:', p.name, '| productName:', p.productName\\)\")"
     ]
   }
 }

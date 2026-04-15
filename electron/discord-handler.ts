@@ -1,0 +1,166 @@
+import { Client } from 'discord-rpc'
+
+// ── Instrucciones ─────────────────────────────────────────────────────────────
+// 1. Ir a https://discord.com/developers/applications
+// 2. Crear una nueva aplicación llamada "Lumen" (o el nombre que quieras)
+// 3. Copiar el "Application ID" y pegarlo como CLIENT_ID abajo
+// 4. Opcional: en "Rich Presence → Art Assets" subir el ícono como "lumen"
+//    para que aparezca la imagen en la actividad
+// ─────────────────────────────────────────────────────────────────────────────
+const CLIENT_ID = '1493818879246336100'
+
+export interface DiscordTrack {
+  title: string
+  artist?: string
+  progressMs: number
+  durationMs: number
+  youtubeId?: string
+}
+
+function formatMs(ms: number): string {
+  const totalSec = Math.floor(ms / 1000)
+  const min = Math.floor(totalSec / 60)
+  const sec = totalSec % 60
+  return `${min}:${sec.toString().padStart(2, '0')}`
+}
+
+let rpc: Client | null = null
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+let isConnecting = false
+let enabled = true
+
+// Last known state — re-applied after a reconnect
+let lastTrack: DiscordTrack | null = null
+let lastPlaying = false
+
+// ── Connection ────────────────────────────────────────────────────────────────
+
+async function connect(): Promise<void> {
+  if (isConnecting || !enabled) return
+  if (rpc) return // already connected
+
+  isConnecting = true
+
+  try {
+    const client = new Client({ transport: 'ipc' })
+
+    client.on('disconnected', () => {
+      rpc = null
+      scheduleReconnect()
+    })
+
+    await client.login({ clientId: CLIENT_ID })
+    rpc = client
+    isConnecting = false
+    console.log('[discord] connected')
+
+    // Re-apply whatever was playing before the reconnect
+    if (lastTrack) {
+      await applyActivity(lastTrack, lastPlaying)
+    }
+  } catch (err) {
+    isConnecting = false
+    rpc = null
+    console.warn('[discord] connection failed, retrying in 15s:', err)
+    scheduleReconnect()
+  }
+}
+
+function scheduleReconnect(): void {
+  if (reconnectTimer || !enabled) return
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null
+    void connect()
+  }, 15_000)
+}
+
+// ── Activity ──────────────────────────────────────────────────────────────────
+
+async function applyActivity(track: DiscordTrack, playing: boolean): Promise<void> {
+  if (!rpc) return
+
+  try {
+    const timeText = track.durationMs > 0
+      ? `${formatMs(track.progressMs)} / ${formatMs(track.durationMs)}`
+      : formatMs(track.progressMs)
+
+    const thumbnailUrl = track.youtubeId
+      ? `https://i.ytimg.com/vi/${track.youtubeId}/hqdefault.jpg`
+      : undefined
+
+    await rpc.setActivity({
+      details: track.title,
+      state: playing
+        ? (track.artist || 'Unknown Artist')
+        : `⏸  ${timeText}  —  ${track.artist || 'Unknown Artist'}`,
+      startTimestamp: playing
+        ? new Date(Date.now() - track.progressMs)
+        : undefined,
+      largeImageKey: thumbnailUrl ?? 'lumen',
+      largeImageText: track.title,
+      smallImageKey: playing ? 'playing' : 'paused',
+      smallImageText: playing ? 'Playing' : 'Paused',
+      instance: false,
+    })
+    console.log('[discord] activity set:', track.title, playing ? '▶' : '⏸')
+  } catch (err) {
+    console.warn('[discord] setActivity failed:', err)
+  }
+}
+
+// ── Public API ────────────────────────────────────────────────────────────────
+
+export async function initDiscord(): Promise<void> {
+  void connect()
+}
+
+export async function updateDiscordActivity(
+  track: DiscordTrack | null,
+  playing: boolean
+): Promise<void> {
+  lastTrack = track
+  lastPlaying = playing
+
+  if (!enabled) return
+
+  if (!rpc) {
+    void connect()
+    return
+  }
+
+  if (!track) {
+    try { await rpc.clearActivity() } catch { /* ignore */ }
+    return
+  }
+
+  await applyActivity(track, playing)
+}
+
+export function setDiscordEnabled(value: boolean): void {
+  enabled = value
+
+  if (!value) {
+    // Clear activity immediately and cancel pending reconnect
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer)
+      reconnectTimer = null
+    }
+    if (rpc) {
+      rpc.clearActivity().catch(() => { })
+    }
+  } else {
+    // Re-enable: connect and re-apply last state
+    void connect()
+  }
+}
+
+export function destroyDiscord(): void {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer)
+    reconnectTimer = null
+  }
+  if (rpc) {
+    rpc.destroy().catch(() => { })
+    rpc = null
+  }
+}

@@ -11,6 +11,7 @@ export interface Track {
   artworkUrl?: string;
   uri: string;
   localPath?: string;
+  youtubeId?: string;
 }
 
 export interface Playlist {

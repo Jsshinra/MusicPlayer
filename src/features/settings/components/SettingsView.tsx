@@ -81,6 +81,7 @@ export function SettingsView() {
   const accentColor         = useAppStore((s) => s.accentColor)
   const bgColor             = useAppStore((s) => s.bgColor)
   const uiDensity           = useAppStore((s) => s.uiDensity)
+  const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
 
   const setVoiceSearchEnabled = useAppStore((s) => s.setVoiceSearchEnabled)
   const setVoiceSearchKey     = useAppStore((s) => s.setVoiceSearchKey)
@@ -89,6 +90,7 @@ export function SettingsView() {
   const setAccentColor        = useAppStore((s) => s.setAccentColor)
   const setBgColor            = useAppStore((s) => s.setBgColor)
   const setUiDensity          = useAppStore((s) => s.setUiDensity)
+  const setDiscordRpcEnabled  = useAppStore((s) => s.setDiscordRpcEnabled)
 
   const [capturing, setCapturing] = useState(false)
   const [personOpen, setPersonOpen] = useState(false)
@@ -214,6 +216,34 @@ export function SettingsView() {
 
           </div>
         )}
+      </div>
+
+      {/* Discord Rich Presence card */}
+      <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4">
+          <div>
+            <p className="text-sm font-semibold text-white">Discord Rich Presence</p>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              Muestra la canción que estás escuchando como actividad en Discord
+            </p>
+          </div>
+          <button
+            role="switch"
+            aria-checked={discordRpcEnabled}
+            onClick={() => setDiscordRpcEnabled(!discordRpcEnabled)}
+            className={[
+              "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+              discordRpcEnabled ? "bg-white" : "bg-zinc-700",
+            ].join(" ")}
+          >
+            <span
+              className={[
+                "inline-block h-3.5 w-3.5 rounded-full bg-black transition-transform shadow",
+                discordRpcEnabled ? "translate-x-4" : "translate-x-1",
+              ].join(" ")}
+            />
+          </button>
+        </div>
       </div>
 
       {/* Personalización card */}
