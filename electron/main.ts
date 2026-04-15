@@ -148,10 +148,10 @@ ipcMain.handle('download:get-music-dir', () =>
   join(app.getPath('music'), 'MusicApp')
 )
 
-ipcMain.on('download:start', (_event, { url, outputDir }: { url: string; outputDir: string }) => {
+ipcMain.on('download:start', async (_event, { url, outputDir }: { url: string; outputDir: string }) => {
   if (!win) return
   try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
-  startDownload({ url, outputDir }, win)
+  await startDownload({ url, outputDir }, win)
 })
 
 ipcMain.on('download:cancel', () => cancelDownload())

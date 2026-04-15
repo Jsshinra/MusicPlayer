@@ -133,11 +133,13 @@ export interface DownloadOptions {
   outputDir: string
 }
 
-let activeProcess: ChildProcess | null = null
-// Track the specific process that was cancelled rather than a boolean flag.
-// A boolean gets reset when the next download starts, causing the old (still-running)
-// process to emit events as if it completed normally.
-let cancelledProcess: ChildProcess | null = null
+// A single logical download may spawn multiple yt-dlp processes (parallel
+// Spotify batches). We track them all so a cancel tears down the whole set,
+// and so a second download request is rejected while any are alive.
+const activeProcesses: Set<ChildProcess> = new Set()
+// Processes killed by the user — their close/error events should be ignored
+// rather than reported to the UI.
+const cancelledProcesses: WeakSet<ChildProcess> = new WeakSet()
 
 function killProcess(proc: ChildProcess) {
   const pid = proc.pid
@@ -152,17 +154,58 @@ function killProcess(proc: ChildProcess) {
 }
 
 export function cancelDownload() {
-  if (activeProcess) {
-    cancelledProcess = activeProcess
-    killProcess(activeProcess)
-    activeProcess = null
+  for (const proc of activeProcesses) {
+    cancelledProcesses.add(proc)
+    killProcess(proc)
   }
+  activeProcesses.clear()
 }
 
-export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
-  if (activeProcess) {
+// Any URL carrying a list=, /playlist, /sets/, /album/ or /playlists/ segment
+// is treated as a multi-item source and pre-expanded to individual URLs so we
+// can parallelise. Plain watch URLs fall through to the single-process path.
+const PLAYLIST_URL_RE = /(?:[?&]list=|\/playlist\?|\/sets\/|\/album\/|\/playlists\/)/i
+
+// Returns an array of individual video URLs for a playlist URL, or null if
+// expansion failed (we'll fall back to handing the URL to yt-dlp directly).
+async function expandPlaylist(playlistUrl: string): Promise<string[] | null> {
+  return new Promise((resolve) => {
+    const proc = spawn(getYtdlpPath(), [
+      '--flat-playlist',
+      '--print', 'url',
+      '--no-warnings',
+      playlistUrl,
+    ], {
+      shell: false,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    })
+    let stdout = ''
+    proc.stdout.on('data', (b: Buffer) => { stdout += b.toString('utf8') })
+    proc.on('close', (code) => {
+      if (code !== 0) { resolve(null); return }
+      const urls = stdout.split('\n').map((l) => l.trim()).filter(Boolean)
+      resolve(urls)
+    })
+    proc.on('error', () => resolve(null))
+  })
+}
+
+export async function startDownload(opts: DownloadOptions, win: BrowserWindow): Promise<void> {
+  if (activeProcesses.size > 0) {
     win.webContents.send('download:error', { message: 'A download is already in progress.' })
     return
+  }
+
+  // Playlist URL → expand to individual URLs, then run in parallel via the
+  // same batch runner used for Spotify.
+  if (PLAYLIST_URL_RE.test(opts.url)) {
+    const urls = await expandPlaylist(opts.url)
+    if (urls && urls.length > 1) {
+      runParallelBatch(urls, opts.outputDir, win)
+      return
+    }
+    // Expansion failed or came back as a single item — fall through to the
+    // single-process path below.
   }
 
   const ytdlp = getYtdlpPath()
@@ -193,7 +236,7 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
     shell: false,
     env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
   })
-  activeProcess = proc
+  activeProcesses.add(proc)
 
   const stderrLines: string[] = []
   let playlistIndex: number | undefined
@@ -238,13 +281,10 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
   })
 
   proc.on('close', (code) => {
-    if (activeProcess === proc) activeProcess = null
+    activeProcesses.delete(proc)
 
     // User explicitly cancelled this specific process — don't report error or done
-    if (cancelledProcess === proc) {
-      cancelledProcess = null
-      return
-    }
+    if (cancelledProcesses.has(proc)) return
 
     // Always diff for new MP3s regardless of exit code — yt-dlp can partially succeed
     // on a playlist (downloading N tracks) then exit non-zero due to one unavailable video.
@@ -285,132 +325,75 @@ export function startDownload(opts: DownloadOptions, win: BrowserWindow): void {
   })
 
   proc.on('error', (err) => {
-    if (activeProcess === proc) activeProcess = null
-    if (cancelledProcess === proc) { cancelledProcess = null; return }
+    activeProcesses.delete(proc)
+    if (cancelledProcesses.has(proc)) return
     win.webContents.send('download:error', {
       message: `Failed to start yt-dlp: ${err.message}`,
     })
   })
 }
 
-// ── Spotify batch downloader ──────────────────────────────────────────────────
+// ── Parallel batch runner ─────────────────────────────────────────────────
+// Splits a list of items (either video URLs or ytsearch1: queries) into
+// BATCH_CONCURRENCY round-robin chunks and spawns one yt-dlp per chunk.
+// Round-robin (vs. sequential slices) keeps each worker's expected completion
+// time roughly equal — if one slice contained a cluster of slow/unavailable
+// videos, sequential slicing would leave one worker finishing long after the
+// others. 3 workers is a sweet spot: meaningfully faster than serial without
+// getting throttled by YouTube or saturating the user's connection.
 
-export function startSpotifyDownload(
-  tracks: Array<{ title: string; artist: string }>,
+const BATCH_CONCURRENCY = 3
+
+function runParallelBatch(
+  items: string[],
   outputDir: string,
-  win: BrowserWindow
+  win: BrowserWindow,
 ): void {
-  if (activeProcess) {
-    win.webContents.send('download:error', { message: 'A download is already in progress.' })
-    return
-  }
-
   const ytdlp = getYtdlpPath()
   const ffmpeg = getFfmpegPath()
-  const totalTracks = tracks.length
+  const totalTracks = items.length
 
-  // One ytsearch1 query per line
-  const batchPath = join(app.getPath('userData'), `spotify-batch-${Date.now()}.txt`)
-  const queries = tracks
-    .map((t) => `ytsearch1:${t.artist ? `${t.artist} - ` : ''}${t.title}`)
-    .join('\n')
-  writeFileSync(batchPath, queries, 'utf8')
-
-  const args = [
-    '--extract-audio',
-    '--audio-format', 'mp3',
-    '--audio-quality', '0',
-    '--no-overwrites',
-    '--embed-metadata',
-    '--embed-thumbnail',
-    '--convert-thumbnails', 'jpg',
-    '--progress',
-    '--newline',
-    '--ffmpeg-location', ffmpeg,
-    '-o', join(outputDir, '%(title)s.%(ext)s'),
-    '--batch-file', batchPath,
-  ]
+  const workerCount = Math.min(BATCH_CONCURRENCY, totalTracks)
+  const chunks: string[][] = Array.from({ length: workerCount }, () => [])
+  items.forEach((item, i) => chunks[i % workerCount].push(item))
 
   const existingMp3s = new Set(
     readdirSync(outputDir).filter((f) => f.toLowerCase().endsWith('.mp3'))
   )
 
-  const proc = spawn(ytdlp, args, {
-    shell: false,
-    env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
-  })
-  activeProcess = proc
-
   const stderrLines: string[] = []
   const alreadyDownloaded: string[] = []
-  // Count completed tracks by watching for audio extraction completion
   let completedTracks = 0
+  let closedCount = 0
+  let anyNonZeroExit = false
+  const batchPaths: string[] = []
+  const procs: ChildProcess[] = []
 
-  proc.stdout.on('data', (chunk: Buffer) => {
-    for (const rawLine of chunk.toString('utf8').split('\n')) {
-      const line = rawLine.trimEnd()
-      if (!line) continue
-
-      // A track finished extraction — advance the counter
-      if (line.startsWith('[ExtractAudio] Destination:')) {
-        completedTracks++
-        // Send a synthetic 100% progress pulse so the UI counter updates
-        win.webContents.send('download:progress', {
-          percent: 100,
-          speed: '',
-          eta: '',
-          playlistIndex: completedTracks,
-          playlistCount: totalTracks,
-        })
-      }
-
-      // Track skipped because the file already exists
-      const alreadyMatch = ALREADY_DOWNLOADED_RE.exec(line)
-      if (alreadyMatch) {
-        alreadyDownloaded.push(alreadyMatch[1])
-        completedTracks++
-        win.webContents.send('download:progress', {
-          percent: 100,
-          speed: '',
-          eta: '',
-          playlistIndex: completedTracks,
-          playlistCount: totalTracks,
-        })
-      }
-
-      const progress = parseProgress(line)
-      if (progress) {
-        win.webContents.send('download:progress', {
-          ...progress,
-          playlistIndex: completedTracks + 1,
-          playlistCount: totalTracks,
-        })
-      }
+  const cleanupBatchFiles = () => {
+    for (const p of batchPaths) {
+      try { unlinkSync(p) } catch { /* already gone */ }
     }
-  })
+  }
 
-  proc.stderr.on('data', (chunk: Buffer) => {
-    const text = chunk.toString().trim()
-    if (text) stderrLines.push(text)
-  })
+  const emitProgressPulse = () => {
+    win.webContents.send('download:progress', {
+      percent: 100,
+      speed: '',
+      eta: '',
+      playlistIndex: completedTracks,
+      playlistCount: totalTracks,
+    })
+  }
 
-  proc.on('close', (code) => {
-    if (activeProcess === proc) activeProcess = null
-
-    try { unlinkSync(batchPath) } catch { /* already gone */ }
-
-    if (cancelledProcess === proc) {
-      cancelledProcess = null
-      return
-    }
+  const onAllClosed = () => {
+    cleanupBatchFiles()
+    if (procs.some((p) => cancelledProcesses.has(p))) return
 
     const newMp3s = readdirSync(outputDir)
       .filter((f) => f.toLowerCase().endsWith('.mp3') && !existingMp3s.has(f))
-
     for (const fileName of newMp3s) {
       win.webContents.send('download:done', { filePath: join(outputDir, fileName) })
     }
-
     for (const filePath of alreadyDownloaded) {
       if (existsSync(filePath) && filePath.toLowerCase().endsWith('.mp3')) {
         win.webContents.send('download:done', { filePath })
@@ -423,7 +406,7 @@ export function startSpotifyDownload(
 
     if (totalEmitted > 0) {
       win.webContents.send('download:batch-done', { count: totalEmitted })
-    } else if (code !== 0) {
+    } else if (anyNonZeroExit) {
       const detail = stderrLines.length > 0
         ? stderrLines[stderrLines.length - 1]
         : 'Check the URL or try again.'
@@ -433,12 +416,93 @@ export function startSpotifyDownload(
         message: 'No new tracks downloaded. The files may already exist.',
       })
     }
-  })
+  }
 
-  proc.on('error', (err) => {
-    if (activeProcess === proc) activeProcess = null
-    if (cancelledProcess === proc) { cancelledProcess = null; return }
-    try { unlinkSync(batchPath) } catch { /* already gone */ }
-    win.webContents.send('download:error', { message: `Failed to start yt-dlp: ${err.message}` })
+  chunks.forEach((chunk, i) => {
+    const batchPath = join(app.getPath('userData'), `batch-${Date.now()}-${i}.txt`)
+    batchPaths.push(batchPath)
+    writeFileSync(batchPath, chunk.join('\n'), 'utf8')
+
+    const args = [
+      '--extract-audio',
+      '--audio-format', 'mp3',
+      '--audio-quality', '0',
+      '--no-overwrites',
+      '--embed-metadata',
+      '--embed-thumbnail',
+      '--convert-thumbnails', 'jpg',
+      '--progress',
+      '--newline',
+      '--ffmpeg-location', ffmpeg,
+      '-o', join(outputDir, '%(title)s.%(ext)s'),
+      '--batch-file', batchPath,
+    ]
+
+    const proc = spawn(ytdlp, args, {
+      shell: false,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    })
+    procs.push(proc)
+    activeProcesses.add(proc)
+
+    proc.stdout.on('data', (buf: Buffer) => {
+      for (const rawLine of buf.toString('utf8').split('\n')) {
+        const line = rawLine.trimEnd()
+        if (!line) continue
+
+        if (line.startsWith('[ExtractAudio] Destination:')) {
+          completedTracks++
+          emitProgressPulse()
+          continue
+        }
+
+        const alreadyMatch = ALREADY_DOWNLOADED_RE.exec(line)
+        if (alreadyMatch) {
+          alreadyDownloaded.push(alreadyMatch[1])
+          completedTracks++
+          emitProgressPulse()
+        }
+        // Per-track % streams are not forwarded — with N parallel workers
+        // those pulses would fight each other and make the UI flicker.
+      }
+    })
+
+    proc.stderr.on('data', (buf: Buffer) => {
+      const text = buf.toString().trim()
+      if (text) stderrLines.push(text)
+    })
+
+    proc.on('close', (code) => {
+      activeProcesses.delete(proc)
+      if (code !== 0 && code !== null) anyNonZeroExit = true
+      closedCount++
+      if (closedCount === procs.length) onAllClosed()
+    })
+
+    proc.on('error', (err) => {
+      activeProcesses.delete(proc)
+      if (!cancelledProcesses.has(proc)) {
+        win.webContents.send('download:error', { message: `Failed to start yt-dlp: ${err.message}` })
+      }
+      closedCount++
+      if (closedCount === procs.length) cleanupBatchFiles()
+    })
   })
+}
+
+// ── Spotify batch downloader ──────────────────────────────────────────────────
+
+export function startSpotifyDownload(
+  tracks: Array<{ title: string; artist: string }>,
+  outputDir: string,
+  win: BrowserWindow
+): void {
+  if (activeProcesses.size > 0) {
+    win.webContents.send('download:error', { message: 'A download is already in progress.' })
+    return
+  }
+  const queries = tracks.map(
+    (t) => `ytsearch1:${t.artist ? `${t.artist} - ` : ''}${t.title}`
+  )
+  runParallelBatch(queries, outputDir, win)
 }
