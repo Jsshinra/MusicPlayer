@@ -214,6 +214,23 @@ export function SettingsView() {
               </p>
             </div>
 
+            {/* Command reference */}
+            <div className="px-5 py-4 border-t border-zinc-800/60">
+              <p className="text-[10px] font-medium uppercase tracking-widest text-zinc-600 mb-3">
+                Command reference
+              </p>
+              <ul className="space-y-1.5 text-xs text-zinc-500">
+                <li><span className="text-zinc-300 font-medium">Pon / Play [nombre]</span> — reproducir una canción</li>
+                <li><span className="text-zinc-300 font-medium">Pon playlist [nombre]</span> — iniciar una playlist</li>
+                <li><span className="text-zinc-300 font-medium">Pausa / Pause</span> — pausar</li>
+                <li><span className="text-zinc-300 font-medium">Continuar / Resume</span> — reanudar</li>
+                <li><span className="text-zinc-300 font-medium">Siguiente / Next</span> — siguiente canción</li>
+                <li><span className="text-zinc-300 font-medium">Anterior / Previous</span> — canción anterior</li>
+                <li><span className="text-zinc-300 font-medium">Sube el volumen / Volume up</span> — subir volumen</li>
+                <li><span className="text-zinc-300 font-medium">Baja el volumen / Volume down</span> — bajar volumen</li>
+              </ul>
+            </div>
+
           </div>
         )}
       </div>
@@ -343,24 +360,6 @@ export function SettingsView() {
         )}
       </div>
 
-      {/* Command reference */}
-      {voiceSearchEnabled && (
-        <div className="mt-5 rounded-xl border border-zinc-800/60 bg-zinc-900/40 px-5 py-4">
-          <p className="text-[10px] font-medium uppercase tracking-widest text-zinc-600 mb-3">
-            Command reference
-          </p>
-          <ul className="space-y-1.5 text-xs text-zinc-500">
-            <li><span className="text-zinc-300 font-medium">Pon / Play [nombre]</span> — reproducir una canción</li>
-            <li><span className="text-zinc-300 font-medium">Pon playlist [nombre]</span> — iniciar una playlist</li>
-            <li><span className="text-zinc-300 font-medium">Pausa / Pause</span> — pausar</li>
-            <li><span className="text-zinc-300 font-medium">Continuar / Resume</span> — reanudar</li>
-            <li><span className="text-zinc-300 font-medium">Siguiente / Next</span> — siguiente canción</li>
-            <li><span className="text-zinc-300 font-medium">Anterior / Previous</span> — canción anterior</li>
-            <li><span className="text-zinc-300 font-medium">Sube el volumen / Volume up</span> — subir volumen</li>
-            <li><span className="text-zinc-300 font-medium">Baja el volumen / Volume down</span> — bajar volumen</li>
-          </ul>
-        </div>
-      )}
     </section>
   )
 }

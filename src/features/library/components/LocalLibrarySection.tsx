@@ -153,7 +153,12 @@ function TrackRow({
         ].join(" ")}
       >
         {/* Index / play indicator */}
-        <div className="flex w-6 shrink-0 items-center justify-center">
+        <button
+          type="button"
+          onClick={() => onPlay(track)}
+          aria-label={`Play ${track.title}`}
+          className="flex w-6 shrink-0 items-center justify-center"
+        >
           {isCurrentTrack ? (
             <span className={isPlaying ? "text-white" : "text-zinc-400"}>
               <IconPlaying />
@@ -168,7 +173,7 @@ function TrackRow({
               </span>
             </>
           )}
-        </div>
+        </button>
 
         {/* Main click area */}
         <button
@@ -203,7 +208,7 @@ function TrackRow({
             type="button"
             aria-label={`Add ${track.title} to queue`}
             onClick={() => onAddToQueue(track)}
-            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-zinc-700 hover:text-white transition-colors"
+            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:text-white transition-colors"
           >
             <IconAdd />
           </button>
@@ -211,7 +216,7 @@ function TrackRow({
             type="button"
             aria-label={`Remove ${track.title}`}
             onClick={() => onRemove(track)}
-            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-zinc-700 hover:text-white transition-colors"
+            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:text-red-400 transition-colors"
           >
             <IconRemove />
           </button>
@@ -268,7 +273,7 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
 
 type LibraryTab = "songs" | "artists";
 
-export function LocalLibrarySection() {
+export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => void }) {
   const currentTrack = useAppStore((s) => s.currentTrack);
   const playbackState = useAppStore((s) => s.playbackState);
   const uiDensity = useAppStore((s) => s.uiDensity);
@@ -283,6 +288,7 @@ export function LocalLibrarySection() {
   const dragCounterRef = useRef(0);
   const [activeTab, setActiveTab] = useState<LibraryTab>("songs");
   const [selectedArtist, setSelectedArtist] = useState<string | null>(null);
+  const showToast = (message: string) => onToast?.(message);
 
   const handleDragEnter = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
@@ -497,8 +503,8 @@ export function LocalLibrarySection() {
                 playbackState={playbackState}
                 compact={uiDensity === "compact"}
                 onPlay={(t) => void playTrackFromLibrary(t)}
-                onRemove={(t) => void removeTrackFromLibrary(t)}
-                onAddToQueue={(t) => appendToQueue(t)}
+                onRemove={(t) => { void removeTrackFromLibrary(t); showToast(`"${t.title}" removed from library`); }}
+                onAddToQueue={(t) => { appendToQueue(t); showToast(`"${t.title}" added to queue`); }}
               />
             ))}
           </ul>
@@ -563,8 +569,8 @@ export function LocalLibrarySection() {
                   playbackState={playbackState}
                   compact={uiDensity === "compact"}
                   onPlay={(t) => void playTrackFromLibrary(t)}
-                  onRemove={(t) => void removeTrackFromLibrary(t)}
-                  onAddToQueue={(t) => appendToQueue(t)}
+                  onRemove={(t) => { void removeTrackFromLibrary(t); showToast(`"${t.title}" removed from library`); }}
+                  onAddToQueue={(t) => { appendToQueue(t); showToast(`"${t.title}" added to queue`); }}
                 />
               ))}
             </ul>

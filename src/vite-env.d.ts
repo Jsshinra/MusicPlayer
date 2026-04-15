@@ -71,6 +71,10 @@ interface Window {
     transcribe(audioData: number[], language: string): Promise<string>
     onProgress(cb: (data: { status: string; file?: string; progress?: number }) => void): void
     removeProgressListeners(): void
+    registerShortcut(key: string): void
+    unregisterShortcut(): void
+    onTrigger(cb: () => void): void
+    removeTriggerListener(): void
   }
   downloadAPI: {
     checkDeps(): Promise<{ ytdlp: boolean; ffmpeg: boolean }>

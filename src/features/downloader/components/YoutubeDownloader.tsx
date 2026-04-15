@@ -167,50 +167,89 @@ function ProgressCard({ state, onCancel }: {
 function SearchResultCard({
   result,
   onDownload,
+  onCancel,
   isDownloading,
+  isThisDownloading,
+  downloadState,
 }: {
   result: YoutubeSearchResult
   onDownload: () => void
+  onCancel: () => void
   isDownloading: boolean
+  isThisDownloading: boolean
+  downloadState: ReturnType<typeof useDownloader>['state']
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-zinc-800/60 bg-zinc-900/40 p-3 hover:border-zinc-700/60 transition-colors">
-      {/* Thumbnail */}
-      <div className="h-14 w-24 shrink-0 rounded-lg overflow-hidden bg-zinc-800">
-        <img
-          src={result.thumbnail}
-          alt=""
-          className="h-full w-full object-cover"
-          loading="lazy"
-          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
-        />
-      </div>
-
-      {/* Info */}
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-zinc-100 leading-tight line-clamp-2 mb-1">
-          {result.title}
-        </p>
-        <div className="flex items-center gap-2 text-[11px] text-zinc-600">
-          {result.channel && <span className="truncate max-w-[120px]">{result.channel}</span>}
-          {result.channel && (result.duration || result.viewCount) && <span>·</span>}
-          {result.duration != null && <span>{formatDuration(result.duration)}</span>}
-          {result.duration != null && result.viewCount && <span>·</span>}
-          {result.viewCount && <span>{formatViews(result.viewCount)}</span>}
+    <div className={[
+      "rounded-xl border bg-zinc-900/40 p-3 transition-colors",
+      isThisDownloading ? "border-zinc-600/60" : "border-zinc-800/60 hover:border-zinc-700/60",
+    ].join(' ')}>
+      <div className="flex items-center gap-3">
+        {/* Thumbnail */}
+        <div className="h-14 w-24 shrink-0 rounded-lg overflow-hidden bg-zinc-800">
+          <img
+            src={result.thumbnail}
+            alt=""
+            className="h-full w-full object-cover"
+            loading="lazy"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
+          />
         </div>
+
+        {/* Info */}
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-medium text-zinc-100 leading-tight line-clamp-2 mb-1">
+            {result.title}
+          </p>
+          <div className="flex items-center gap-2 text-[11px] text-zinc-600">
+            {result.channel && <span className="truncate max-w-[120px]">{result.channel}</span>}
+            {result.channel && (result.duration || result.viewCount) && <span>·</span>}
+            {result.duration != null && <span>{formatDuration(result.duration)}</span>}
+            {result.duration != null && result.viewCount && <span>·</span>}
+            {result.viewCount && <span>{formatViews(result.viewCount)}</span>}
+          </div>
+        </div>
+
+        {/* Action */}
+        {isThisDownloading ? (
+          <button
+            type="button"
+            onClick={onCancel}
+            title="Cancel download"
+            className="shrink-0 flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 hover:border-red-700 hover:text-red-400 transition-colors"
+          >
+            <IconX />
+            <span className="hidden sm:inline">Cancel</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onDownload}
+            disabled={isDownloading}
+            title="Download as MP3"
+            className="shrink-0 flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <IconDownload />
+            <span className="hidden sm:inline">MP3</span>
+          </button>
+        )}
       </div>
 
-      {/* Download button */}
-      <button
-        type="button"
-        onClick={onDownload}
-        disabled={isDownloading}
-        title="Download as MP3"
-        className="shrink-0 flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-      >
-        <IconDownload />
-        <span className="hidden sm:inline">MP3</span>
-      </button>
+      {/* Inline progress */}
+      {isThisDownloading && downloadState.status === 'downloading' && (
+        <div className="mt-3 space-y-1.5">
+          <div className="relative h-[3px] rounded-full bg-zinc-800 overflow-hidden">
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-red-500 transition-all duration-300"
+              style={{ width: `${downloadState.percent}%` }}
+            />
+          </div>
+          <div className="flex justify-between text-[10px] tabular-nums text-zinc-600">
+            <span>{downloadState.percent.toFixed(1)}%{downloadState.speed ? `  ·  ${downloadState.speed}` : ''}</span>
+            {downloadState.eta && <span>ETA {downloadState.eta}</span>}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -234,6 +273,7 @@ export function YoutubeDownloader() {
   const [searching, setSearching] = useState(false)
   const [results, setResults] = useState<YoutubeSearchResult[]>([])
   const [searched, setSearched] = useState(false)
+  const [downloadingResultId, setDownloadingResultId] = useState<string | null>(null)
   const searchAbortRef = useRef(false)
 
   useEffect(() => {
@@ -259,6 +299,7 @@ export function YoutubeDownloader() {
     reset()
     setUrl('')
     setPlaylistName('')
+    setDownloadingResultId(null)
   }
 
   // ── Search mode ───────────────────────────────────────────────────────────
@@ -282,7 +323,13 @@ export function YoutubeDownloader() {
   }
 
   const handleDownloadResult = (result: YoutubeSearchResult) => {
+    setDownloadingResultId(result.id)
     start(result.url)
+  }
+
+  const handleCancelResult = () => {
+    cancel()
+    setDownloadingResultId(null)
   }
 
   const isReady = deps.checked && (deps.ytdlp && deps.ffmpeg || forceEnabled)
@@ -406,7 +453,10 @@ export function YoutubeDownloader() {
                       <SearchResultCard
                         result={result}
                         onDownload={() => handleDownloadResult(result)}
+                        onCancel={handleCancelResult}
                         isDownloading={state.status === 'downloading'}
+                        isThisDownloading={downloadingResultId === result.id && state.status === 'downloading'}
+                        downloadState={state}
                       />
                     </li>
                   ))}

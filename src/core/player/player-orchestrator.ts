@@ -207,19 +207,24 @@ export class PlayerOrchestrator {
     await this.play(track);
   }
 
-  public async removeTrackFromQueue(trackId: string): Promise<void> {
+  public async removeTrackFromQueue(trackId: string, queueIndex?: number): Promise<void> {
     const store = useAppStore.getState();
     const { queue, currentQueueIndex, currentTrack } = store;
-    const removedIndex = queue.findIndex((track) => track.id === trackId);
+
+    // If a specific index is provided, remove only that slot.
+    // Otherwise fall back to the first match (legacy behaviour for removeTrackFromLibrary).
+    const removedIndex = queueIndex !== undefined
+      ? (queue[queueIndex]?.id === trackId ? queueIndex : -1)
+      : queue.findIndex((track) => track.id === trackId);
 
     if (removedIndex < 0) {
       return;
     }
 
-    const nextQueue = queue.filter((track) => track.id !== trackId);
+    const nextQueue = queue.filter((_, i) => i !== removedIndex);
     store.setQueue(nextQueue);
 
-    if (currentTrack?.id !== trackId) {
+    if (currentTrack?.id !== trackId || removedIndex !== currentQueueIndex) {
       if (nextQueue.length === 0) {
         store.setCurrentQueueIndex(-1);
       } else if (removedIndex < currentQueueIndex) {

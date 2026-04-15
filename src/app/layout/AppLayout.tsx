@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useState } from "react";
+import { useEffect, useCallback, useRef, useState } from "react";
 import { localPathToFileUri } from "../../shared/utils/local-file-uri";
 import type { Track } from "../../shared/types/music";
 import { LocalLibrarySection } from "../../features/library/components/LocalLibrarySection";
@@ -25,6 +25,15 @@ export default function AppLayout() {
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
+  const [toast, setToast] = useState<{ message: string; key: number } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = (message: string) => {
+    console.log('[toast] showToast called:', message)
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast({ message, key: Date.now() });
+    toastTimerRef.current = setTimeout(() => setToast(null), 3000);
+  };
 
   const voiceSearchEnabled  = useAppStore((s) => s.voiceSearchEnabled);
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey);
@@ -50,16 +59,11 @@ export default function AppLayout() {
     setActiveView("library");
   };
 
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+  const handleVoiceTrigger = useCallback(() => {
     if (!voiceSearchEnabled) return
-    // Don't fire when typing in an input/textarea
-    const tag = (e.target as HTMLElement).tagName
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target as HTMLElement).isContentEditable) return
-    if (e.key.toLowerCase() !== voiceSearchKey) return
     if (voiceState.status !== 'idle') return
-    e.preventDefault()
     void startVoice()
-  }, [voiceSearchEnabled, voiceSearchKey, voiceState.status, startVoice])
+  }, [voiceSearchEnabled, voiceState.status, startVoice])
 
   // On startup: remove any tracks whose file no longer exists on disk.
   useEffect(() => {
@@ -162,10 +166,20 @@ export default function AppLayout() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrackForRpc?.id, playbackStateForRpc, discordRpcEnabled])
 
+  // Register/unregister global shortcut when key or enabled state changes
   useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleKeyDown])
+    if (voiceSearchEnabled) {
+      window.voiceAPI.registerShortcut(voiceSearchKey)
+    } else {
+      window.voiceAPI.unregisterShortcut()
+    }
+  }, [voiceSearchEnabled, voiceSearchKey])
+
+  // Listen for trigger from global shortcut
+  useEffect(() => {
+    window.voiceAPI.onTrigger(handleVoiceTrigger)
+    return () => window.voiceAPI.removeTriggerListener()
+  }, [handleVoiceTrigger])
 
   return (
     <div className="relative flex h-screen overflow-hidden text-white gap-3 p-3" style={{ backgroundColor: bgColor }}>
@@ -180,7 +194,7 @@ export default function AppLayout() {
       <div className="relative z-10 flex flex-1 flex-col bg-black/10 rounded-xl overflow-hidden">
         <NowPlayingPanel open={isNowPlayingOpen} onClose={() => setIsNowPlayingOpen(false)} />
         <main className="flex-1 overflow-y-auto px-6 py-6 md:px-8 md:py-8">
-          {activeView === "library" && <LocalLibrarySection />}
+          {activeView === "library" && <LocalLibrarySection onToast={showToast} />}
           {activeView === "recents" && <RecentTracksSection />}
           {activeView === "queue" && <QueueSection />}
           {activeView === "settings" && <SettingsView />}
@@ -198,6 +212,16 @@ export default function AppLayout() {
             <SpotifyDownloader />
           </div>
         </main>
+        {toast && (
+          <div
+            className="absolute bottom-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-medium text-white shadow-lg whitespace-nowrap pointer-events-none"
+          >
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" className="text-green-400 shrink-0">
+              <path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"/>
+            </svg>
+            {toast.message}
+          </div>
+        )}
         <PlayerBar onExpandNowPlaying={() => setIsNowPlayingOpen(true)} />
       </div>
 

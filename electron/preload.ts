@@ -97,6 +97,22 @@ contextBridge.exposeInMainWorld('voiceAPI', {
   removeProgressListeners: (): void => {
     ipcRenderer.removeAllListeners('whisper:progress')
   },
+
+  registerShortcut: (key: string): void => {
+    ipcRenderer.send('voice:register-shortcut', key)
+  },
+
+  unregisterShortcut: (): void => {
+    ipcRenderer.send('voice:unregister-shortcut')
+  },
+
+  onTrigger: (cb: () => void): void => {
+    ipcRenderer.on('voice:trigger', cb)
+  },
+
+  removeTriggerListener: (): void => {
+    ipcRenderer.removeAllListeners('voice:trigger')
+  },
 })
 
 // Discord Rich Presence API

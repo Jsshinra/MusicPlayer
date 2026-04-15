@@ -166,6 +166,32 @@ ipcMain.on('download:start-spotify', (_event, { tracks, outputDir }: { tracks: A
   startSpotifyDownload(tracks, outputDir, win)
 })
 
+// ── Voice search global shortcut ─────────────────────────────────────────────
+
+let voiceShortcutKey: string | null = null
+
+function registerVoiceShortcut(key: string): void {
+  if (voiceShortcutKey) {
+    try { globalShortcut.unregister(voiceShortcutKey) } catch {}
+    voiceShortcutKey = null
+  }
+  if (!key) return
+  try {
+    const ok = globalShortcut.register(key, () => {
+      win?.webContents.send('voice:trigger')
+    })
+    if (ok) voiceShortcutKey = key
+  } catch { /* invalid accelerator — ignore */ }
+}
+
+ipcMain.on('voice:register-shortcut', (_e, key: string) => registerVoiceShortcut(key))
+ipcMain.on('voice:unregister-shortcut', () => {
+  if (voiceShortcutKey) {
+    try { globalShortcut.unregister(voiceShortcutKey) } catch {}
+    voiceShortcutKey = null
+  }
+})
+
 // ── Discord Rich Presence ─────────────────────────────────────────────────────
 
 ipcMain.on('discord:update', (_e, { track, playing }: { track: DiscordTrack | null; playing: boolean }) => {

@@ -142,8 +142,8 @@ export function QueueSection() {
     await playerOrchestrator.playFromQueue(track, queue);
   };
 
-  const handleRemove = async (track: Track) => {
-    await playerOrchestrator.removeTrackFromQueue(track.id);
+  const handleRemove = async (track: Track, queueIndex: number) => {
+    await playerOrchestrator.removeTrackFromQueue(track.id, queueIndex);
   };
 
   /**
@@ -206,7 +206,7 @@ export function QueueSection() {
               isCurrent
               isPlaying={isPlaying}
               onPlay={() => void handlePlay(currentTrack)}
-              onRemove={() => void handleRemove(currentTrack)}
+              onRemove={() => void handleRemove(currentTrack, currentQueueIndex)}
             />
           </ul>
         </div>
@@ -227,7 +227,7 @@ export function QueueSection() {
                 isCurrent={false}
                 isPlaying={false}
                 onPlay={() => void handlePlay(track)}
-                onRemove={() => void handleRemove(track)}
+                onRemove={() => void handleRemove(track, currentQueueIndex + 1 + i)}
               />
             ))}
           </ul>
@@ -251,7 +251,7 @@ export function QueueSection() {
                 addToEnd
                 onPlay={() => void handlePlay(track)}
                 onAddToEnd={() => handleAddToEnd(track)}
-                onRemove={() => void handleRemove(track)}
+                onRemove={() => void handleRemove(track, i)}
               />
             ))}
           </ul>
