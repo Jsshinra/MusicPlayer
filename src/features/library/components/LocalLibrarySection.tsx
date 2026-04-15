@@ -49,6 +49,73 @@ function IconSearch() {
   );
 }
 
+/** Extracts the primary artist (first one) from strings like
+ *  "A feat. B", "A, B & C", "A x B", "A ft B", etc. */
+function primaryArtist(raw: string | undefined): string {
+  if (!raw?.trim()) return "Unknown Artist";
+  // Split on common collaboration separators
+  const first = raw.split(/\s*(?:feat\.?|ft\.?|vs\.?|&|,|;|\bx\b)\s*/i)[0];
+  return first.trim() || "Unknown Artist";
+}
+
+function IconChevronLeft() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z" />
+    </svg>
+  );
+}
+
+function IconMusicNote() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M9 3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h5v-1H3V3h5v1h1V3z"/>
+      <path d="M13.5 2h-3a.5.5 0 0 0-.5.5V9a2.5 2.5 0 1 0 1 2V6h2.5a.5.5 0 0 0 .5-.5v-3a.5.5 0 0 0-.5-.5z"/>
+    </svg>
+  );
+}
+
+/* ── Artist card ───────────────────────────────────────────── */
+
+interface ArtistCardProps {
+  name: string;
+  trackCount: number;
+  artwork?: string;
+  onClick: () => void;
+}
+
+function ArtistCard({ name, trackCount, artwork, onClick }: ArtistCardProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex flex-col items-center gap-3 rounded-xl p-4 text-center transition-colors hover:bg-zinc-800/50"
+    >
+      <div className="relative h-20 w-20 overflow-hidden rounded-full bg-zinc-800 flex items-center justify-center shrink-0">
+        {artwork ? (
+          <img
+            src={artwork}
+            alt={name}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <span className="text-zinc-600">
+            <IconMusicNote />
+          </span>
+        )}
+      </div>
+      <div className="min-w-0 w-full">
+        <p className="truncate text-sm font-medium text-zinc-200 group-hover:text-white transition-colors">
+          {name}
+        </p>
+        <p className="text-xs text-zinc-600 mt-0.5">
+          {trackCount} {trackCount === 1 ? "song" : "songs"}
+        </p>
+      </div>
+    </button>
+  );
+}
+
 /* ── Track row ─────────────────────────────────────────────── */
 
 interface TrackRowProps {
@@ -56,6 +123,7 @@ interface TrackRowProps {
   index: number;
   isCurrentTrack: boolean;
   playbackState: string;
+  compact: boolean;
   onPlay: (track: Track) => void;
   onRemove: (track: Track) => void;
   onAddToQueue: (track: Track) => void;
@@ -66,6 +134,7 @@ function TrackRow({
   index,
   isCurrentTrack,
   playbackState,
+  compact,
   onPlay,
   onRemove,
   onAddToQueue,
@@ -76,7 +145,8 @@ function TrackRow({
     <li className="group relative">
       <div
         className={[
-          "flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-100",
+          "flex items-center gap-3 rounded-lg px-3 transition-colors duration-100",
+          compact ? "py-1.5" : "py-2.5",
           isCurrentTrack
             ? "bg-zinc-800/70"
             : "hover:bg-zinc-800/40",
@@ -196,9 +266,12 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
 
 /* ── Main section ──────────────────────────────────────────── */
 
+type LibraryTab = "songs" | "artists";
+
 export function LocalLibrarySection() {
   const currentTrack = useAppStore((s) => s.currentTrack);
   const playbackState = useAppStore((s) => s.playbackState);
+  const uiDensity = useAppStore((s) => s.uiDensity);
   const appendToQueue = useAppStore((s) => s.appendToQueue);
   const { tracks, pickAndImport, importDroppedFiles, playTrackFromLibrary, removeTrackFromLibrary } =
     useLocalLibrary();
@@ -208,6 +281,8 @@ export function LocalLibrarySection() {
   const [query, setQuery] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const dragCounterRef = useRef(0);
+  const [activeTab, setActiveTab] = useState<LibraryTab>("songs");
+  const [selectedArtist, setSelectedArtist] = useState<string | null>(null);
 
   const handleDragEnter = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
@@ -243,6 +318,34 @@ export function LocalLibrarySection() {
     );
   }, [tracks, query]);
 
+  // Group tracks by artist for the artists tab
+  const artistGroups = useMemo(() => {
+    const map = new Map<string, Track[]>();
+    for (const track of tracks) {
+      const key = primaryArtist(track.artist);
+      const existing = map.get(key);
+      if (existing) {
+        existing.push(track);
+      } else {
+        map.set(key, [track]);
+      }
+    }
+    return Array.from(map.entries())
+      .map(([name, artistTracks]) => ({
+        name,
+        tracks: artistTracks,
+        artwork: artistTracks.find((t) => t.artworkUrl)?.artworkUrl,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [tracks]);
+
+  const artistTracks = useMemo(() => {
+    if (!selectedArtist) return [];
+    return tracks.filter(
+      (t) => primaryArtist(t.artist) === selectedArtist
+    );
+  }, [tracks, selectedArtist]);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target;
@@ -254,6 +357,13 @@ export function LocalLibrarySection() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  // When switching tabs, reset artist selection and search
+  const handleTabChange = (tab: LibraryTab) => {
+    setActiveTab(tab);
+    setSelectedArtist(null);
+    setQuery("");
+  };
 
   return (
     <section
@@ -273,85 +383,193 @@ export function LocalLibrarySection() {
       {/* Header */}
       <div className="mb-5 flex items-center justify-between">
         <div>
-          <h2 className="text-base font-semibold tracking-tight text-white">
-            Library
-          </h2>
+          {activeTab === "artists" && selectedArtist ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedArtist(null)}
+                className="flex items-center gap-1 text-zinc-500 hover:text-white transition-colors"
+                aria-label="Back to artists"
+              >
+                <IconChevronLeft />
+                <span className="text-xs">Artists</span>
+              </button>
+              <span className="text-zinc-700">/</span>
+              <h2 className="text-base font-semibold tracking-tight text-white truncate max-w-[200px]">
+                {selectedArtist}
+              </h2>
+            </div>
+          ) : (
+            <h2 className="text-base font-semibold tracking-tight text-white">
+              Library
+            </h2>
+          )}
           <p className="mt-0.5 text-xs text-zinc-600">
             {tracks.length === 0
               ? "No tracks imported"
+              : activeTab === "artists" && selectedArtist
+              ? `${artistTracks.length} track${artistTracks.length === 1 ? "" : "s"}`
+              : activeTab === "artists"
+              ? `${artistGroups.length} artist${artistGroups.length === 1 ? "" : "s"}`
               : `${tracks.length} track${tracks.length === 1 ? "" : "s"}`}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void pickAndImport()}
-          className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white"
-        >
-          <IconAdd />
-          Add songs
-        </button>
+        <div className="flex items-center gap-2">
+          {/* Tab toggle — only shown when there are tracks */}
+          {tracks.length > 0 && (
+            <div className="flex rounded-lg border border-zinc-800 bg-zinc-900/60 p-0.5">
+              <button
+                type="button"
+                onClick={() => handleTabChange("songs")}
+                className={[
+                  "rounded px-3 py-1 text-xs font-medium transition-colors",
+                  activeTab === "songs"
+                    ? "bg-zinc-700 text-white"
+                    : "text-zinc-500 hover:text-zinc-300",
+                ].join(" ")}
+              >
+                Songs
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabChange("artists")}
+                className={[
+                  "rounded px-3 py-1 text-xs font-medium transition-colors",
+                  activeTab === "artists"
+                    ? "bg-zinc-700 text-white"
+                    : "text-zinc-500 hover:text-zinc-300",
+                ].join(" ")}
+              >
+                Artists
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void pickAndImport()}
+            className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white"
+          >
+            <IconAdd />
+            Add songs
+          </button>
+        </div>
       </div>
 
-      {/* Search — only shown when there are tracks */}
-      {tracks.length > 0 && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 focus-within:border-zinc-700 transition-colors">
-          <span className="shrink-0 text-zinc-600">
-            <IconSearch />
-          </span>
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
-            placeholder="Search by title or artist…"
-            aria-label="Search library"
-            className="flex-1 bg-transparent text-sm text-white placeholder:text-zinc-600 outline-none"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setQuery("")}
-              className="shrink-0 text-zinc-600 hover:text-zinc-300 transition-colors"
-            >
-              <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor">
-                <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854z" />
-              </svg>
-            </button>
+      {/* ── Artists grid view ── */}
+      {activeTab === "artists" && !selectedArtist && (
+        <>
+          {tracks.length === 0 ? (
+            <EmptyState onAdd={() => void pickAndImport()} />
+          ) : (
+            <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+              {artistGroups.map((artist) => (
+                <ArtistCard
+                  key={artist.name}
+                  name={artist.name}
+                  trackCount={artist.tracks.length}
+                  artwork={artist.artwork}
+                  onClick={() => setSelectedArtist(artist.name)}
+                />
+              ))}
+            </div>
           )}
-        </div>
+        </>
       )}
 
-      {/* Column header */}
-      {tracks.length > 0 && (
-        <div className="mb-1 flex items-center gap-3 px-3">
-          <span className="w-6" />
-          <span className="flex-1 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
-            Title
-          </span>
-        </div>
+      {/* ── Artist detail view ── */}
+      {activeTab === "artists" && selectedArtist && (
+        <>
+          <div className="mb-1 flex items-center gap-3 px-3">
+            <span className="w-6" />
+            <span className="flex-1 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
+              Title
+            </span>
+          </div>
+          <ul className="space-y-px">
+            {artistTracks.map((track, index) => (
+              <TrackRow
+                key={track.id}
+                track={track}
+                index={index}
+                isCurrentTrack={currentTrack?.id === track.id}
+                playbackState={playbackState}
+                compact={uiDensity === "compact"}
+                onPlay={(t) => void playTrackFromLibrary(t)}
+                onRemove={(t) => void removeTrackFromLibrary(t)}
+                onAddToQueue={(t) => appendToQueue(t)}
+              />
+            ))}
+          </ul>
+        </>
       )}
 
-      {/* Track list / empty state / no results */}
-      {tracks.length === 0 ? (
-        <EmptyState onAdd={() => void pickAndImport()} />
-      ) : filteredTracks.length === 0 ? (
-        <NoResults query={query} onClear={() => setQuery("")} />
-      ) : (
-        <ul className="space-y-px">
-          {filteredTracks.map((track, index) => (
-            <TrackRow
-              key={track.id}
-              track={track}
-              index={index}
-              isCurrentTrack={currentTrack?.id === track.id}
-              playbackState={playbackState}
-              onPlay={(t) => void playTrackFromLibrary(t)}
-              onRemove={(t) => void removeTrackFromLibrary(t)}
-              onAddToQueue={(t) => appendToQueue(t)}
-            />
-          ))}
-        </ul>
+      {/* ── Songs view ── */}
+      {activeTab === "songs" && (
+        <>
+          {/* Search — only shown when there are tracks */}
+          {tracks.length > 0 && (
+            <div className="mb-4 flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 focus-within:border-zinc-700 transition-colors">
+              <span className="shrink-0 text-zinc-600">
+                <IconSearch />
+              </span>
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.currentTarget.value)}
+                placeholder="Search by title or artist…"
+                aria-label="Search library"
+                className="flex-1 bg-transparent text-sm text-white placeholder:text-zinc-600 outline-none"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                  className="shrink-0 text-zinc-600 hover:text-zinc-300 transition-colors"
+                >
+                  <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854z" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Column header */}
+          {tracks.length > 0 && (
+            <div className="mb-1 flex items-center gap-3 px-3">
+              <span className="w-6" />
+              <span className="flex-1 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
+                Title
+              </span>
+            </div>
+          )}
+
+          {/* Track list / empty state / no results */}
+          {tracks.length === 0 ? (
+            <EmptyState onAdd={() => void pickAndImport()} />
+          ) : filteredTracks.length === 0 ? (
+            <NoResults query={query} onClear={() => setQuery("")} />
+          ) : (
+            <ul className="space-y-px">
+              {filteredTracks.map((track, index) => (
+                <TrackRow
+                  key={track.id}
+                  track={track}
+                  index={index}
+                  isCurrentTrack={currentTrack?.id === track.id}
+                  playbackState={playbackState}
+                  compact={uiDensity === "compact"}
+                  onPlay={(t) => void playTrackFromLibrary(t)}
+                  onRemove={(t) => void removeTrackFromLibrary(t)}
+                  onAddToQueue={(t) => appendToQueue(t)}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </section>
   );

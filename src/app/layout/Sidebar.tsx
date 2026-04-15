@@ -99,7 +99,7 @@ function NavItem({ icon, label, badge, active = false, disabled = false, onClick
         </span>
       )}
       {active && !badge && (
-        <span className="ml-auto h-1.5 w-1.5 rounded-full bg-zinc-500" />
+        <span className="ml-auto h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
       )}
     </div>
   );
@@ -232,7 +232,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
                     <span className="font-medium tracking-tight flex-1 truncate">{pl.name}</span>
 
                     {isActive && (
-                      <span className="ml-auto h-1.5 w-1.5 rounded-full bg-zinc-500 shrink-0" />
+                      <span className="ml-auto h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--accent)' }} />
                     )}
                   </div>
                 );
@@ -262,7 +262,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
           </span>
           <span className="font-medium tracking-tight flex-1">Settings</span>
           {activeView === "settings" && (
-            <span className="ml-auto h-1.5 w-1.5 rounded-full bg-zinc-500" />
+            <span className="ml-auto h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
           )}
         </div>
         <p className="mt-2 px-3 text-[10px] text-zinc-700 tracking-wide">

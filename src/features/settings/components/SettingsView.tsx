@@ -1,6 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from '../../../app/store/useAppStore'
 
+const ACCENT_PRESETS = [
+  { label: 'Blanco',  value: '#ffffff' },
+  { label: 'Azul',   value: '#3b82f6' },
+  { label: 'Morado', value: '#a855f7' },
+  { label: 'Verde',  value: '#22c55e' },
+  { label: 'Naranja',value: '#f97316' },
+  { label: 'Rosa',   value: '#ec4899' },
+  { label: 'Rojo',   value: '#ef4444' },
+  { label: 'Cyan',   value: '#06b6d4' },
+]
+
 const LANGUAGES = [
   { code: 'es-ES', label: 'Spanish (Spain)' },
   { code: 'es-AR', label: 'Spanish (Argentina)' },
@@ -56,13 +67,18 @@ export function SettingsView() {
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey)
   const voiceSearchLang     = useAppStore((s) => s.voiceSearchLang)
   const voiceMicDeviceId    = useAppStore((s) => s.voiceMicDeviceId)
+  const accentColor         = useAppStore((s) => s.accentColor)
+  const uiDensity           = useAppStore((s) => s.uiDensity)
 
   const setVoiceSearchEnabled = useAppStore((s) => s.setVoiceSearchEnabled)
   const setVoiceSearchKey     = useAppStore((s) => s.setVoiceSearchKey)
   const setVoiceSearchLang    = useAppStore((s) => s.setVoiceSearchLang)
   const setVoiceMicDeviceId   = useAppStore((s) => s.setVoiceMicDeviceId)
+  const setAccentColor        = useAppStore((s) => s.setAccentColor)
+  const setUiDensity          = useAppStore((s) => s.setUiDensity)
 
   const [capturing, setCapturing] = useState(false)
+  const [personOpen, setPersonOpen] = useState(false)
   const { devices, permissionNeeded, requestPermission } = useMicDevices()
 
   const handleKeyCapture = (e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -183,6 +199,80 @@ export function SettingsView() {
               </p>
             </div>
 
+          </div>
+        )}
+      </div>
+
+      {/* Personalización card */}
+      <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setPersonOpen(!personOpen)}
+          className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-zinc-800/30 transition-colors"
+        >
+          <div>
+            <p className="text-sm font-semibold text-white">Personalización</p>
+            <p className="text-xs text-zinc-500 mt-0.5">Color de acento y densidad de la interfaz</p>
+          </div>
+          <span
+            className="text-zinc-500 transition-transform duration-200"
+            style={{ display: 'inline-block', transform: personOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+          >
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z"/>
+            </svg>
+          </span>
+        </button>
+
+        {personOpen && (
+          <div className="divide-y divide-zinc-800/60 border-t border-zinc-800/60">
+            {/* Accent color */}
+            <div className="px-5 py-4">
+              <p className="text-sm text-zinc-200 mb-3">Color de acento</p>
+              <p className="text-xs text-zinc-600 mb-3">Afecta la barra de progreso y los indicadores activos</p>
+              <div className="flex gap-2.5 flex-wrap">
+                {ACCENT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.value}
+                    type="button"
+                    title={preset.label}
+                    onClick={() => setAccentColor(preset.value)}
+                    className="h-7 w-7 rounded-full transition-all"
+                    style={{
+                      backgroundColor: preset.value,
+                      boxShadow: accentColor === preset.value
+                        ? `0 0 0 2px #09090b, 0 0 0 4px ${preset.value}`
+                        : 'none',
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Density */}
+            <div className="flex items-center justify-between px-5 py-4">
+              <div>
+                <p className="text-sm text-zinc-200">Densidad</p>
+                <p className="text-xs text-zinc-600 mt-0.5">Espaciado entre canciones en la biblioteca</p>
+              </div>
+              <div className="flex rounded-lg border border-zinc-700 overflow-hidden">
+                {(['normal', 'compact'] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setUiDensity(d)}
+                    className={[
+                      "px-3 py-1.5 text-xs font-medium transition-colors",
+                      uiDensity === d
+                        ? "bg-zinc-700 text-white"
+                        : "text-zinc-500 hover:text-zinc-300",
+                    ].join(" ")}
+                  >
+                    {d === 'normal' ? 'Normal' : 'Compacto'}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </div>

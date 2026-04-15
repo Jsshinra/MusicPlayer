@@ -38,6 +38,8 @@ interface AppState {
   voiceSearchKey: string;
   voiceSearchLang: string;
   voiceMicDeviceId: string;
+  accentColor: string;
+  uiDensity: 'compact' | 'normal';
 
   setSource: (source: SourceType) => void;
   setPlaybackState: (state: PlaybackState) => void;
@@ -65,6 +67,8 @@ interface AppState {
   setVoiceSearchKey: (key: string) => void;
   setVoiceSearchLang: (lang: string) => void;
   setVoiceMicDeviceId: (id: string) => void;
+  setAccentColor: (color: string) => void;
+  setUiDensity: (density: 'compact' | 'normal') => void;
 }
  
 export const useAppStore = create<AppState>()(
@@ -89,6 +93,8 @@ export const useAppStore = create<AppState>()(
       voiceSearchKey: 'v',
       voiceSearchLang: 'es-ES',
       voiceMicDeviceId: '',
+      accentColor: '#ffffff',
+      uiDensity: 'normal' as const,
  
       setSource: (source) => set({ source }),
       setPlaybackState: (playbackState) => set({ playbackState }),
@@ -171,6 +177,8 @@ export const useAppStore = create<AppState>()(
       setVoiceSearchKey: (voiceSearchKey) => set({ voiceSearchKey }),
       setVoiceSearchLang: (voiceSearchLang) => set({ voiceSearchLang }),
       setVoiceMicDeviceId: (voiceMicDeviceId) => set({ voiceMicDeviceId }),
+      setAccentColor: (accentColor) => set({ accentColor }),
+      setUiDensity: (uiDensity) => set({ uiDensity }),
     }),
     {
       name: "music-player-store",
@@ -217,6 +225,8 @@ export const useAppStore = create<AppState>()(
           voiceSearchKey: state.voiceSearchKey,
           voiceSearchLang: state.voiceSearchLang,
           voiceMicDeviceId: state.voiceMicDeviceId,
+          accentColor: state.accentColor,
+          uiDensity: state.uiDensity,
         };
       },
       merge: (persistedState, currentState) => {

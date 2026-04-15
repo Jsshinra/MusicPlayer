@@ -4,6 +4,10 @@
   --color-primary: #1db954;
 }
 
+:root {
+  --accent: #ffffff;
+}
+
 /* ── Custom range input — thumb invisible (fill rendered in JSX) ── */
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;

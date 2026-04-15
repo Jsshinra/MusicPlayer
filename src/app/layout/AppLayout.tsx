@@ -28,6 +28,7 @@ export default function AppLayout() {
 
   const voiceSearchEnabled  = useAppStore((s) => s.voiceSearchEnabled);
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey);
+  const accentColor         = useAppStore((s) => s.accentColor);
   const libraryTracks        = useAppStore((s) => s.libraryTracks);
   const removeLibraryTracks  = useAppStore((s) => s.removeLibraryTracks);
   const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
@@ -122,6 +123,10 @@ export default function AppLayout() {
     window.mediaAPI.onPause(()    => void playerOrchestrator.pause())
     return () => window.mediaAPI.removeAllListeners()
   }, [])
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--accent', accentColor)
+  }, [accentColor])
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)

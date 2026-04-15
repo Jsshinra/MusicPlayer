@@ -137,8 +137,8 @@ export function PlayerBar({ onExpandNowPlaying }: { onExpandNowPlaying?: () => v
           <div className="absolute inset-0 rounded-full bg-zinc-800" />
           {/* Fill */}
           <div
-            className="absolute inset-y-0 left-0 rounded-full bg-zinc-400 group-hover:bg-white transition-colors duration-150"
-            style={{ width: `${progressPct}%` }}
+            className="absolute inset-y-0 left-0 rounded-full transition-opacity duration-150 opacity-60 group-hover:opacity-100"
+            style={{ width: `${progressPct}%`, backgroundColor: 'var(--accent)' }}
           />
           {/* Input */}
           <input
