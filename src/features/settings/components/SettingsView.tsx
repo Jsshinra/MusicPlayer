@@ -73,7 +73,11 @@ function useMicDevices() {
   return { devices, permissionNeeded, requestPermission }
 }
 
-export function SettingsView() {
+interface SettingsViewProps {
+  onMusicDirChange: (oldDir: string, newDir: string) => void
+}
+
+export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const voiceSearchEnabled  = useAppStore((s) => s.voiceSearchEnabled)
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey)
   const voiceSearchLang     = useAppStore((s) => s.voiceSearchLang)
@@ -82,6 +86,7 @@ export function SettingsView() {
   const bgColor             = useAppStore((s) => s.bgColor)
   const uiDensity           = useAppStore((s) => s.uiDensity)
   const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
+  const crossfadeDuration   = useAppStore((s) => s.crossfadeDuration)
 
   const setVoiceSearchEnabled = useAppStore((s) => s.setVoiceSearchEnabled)
   const setVoiceSearchKey     = useAppStore((s) => s.setVoiceSearchKey)
@@ -91,10 +96,16 @@ export function SettingsView() {
   const setBgColor            = useAppStore((s) => s.setBgColor)
   const setUiDensity          = useAppStore((s) => s.setUiDensity)
   const setDiscordRpcEnabled  = useAppStore((s) => s.setDiscordRpcEnabled)
+  const setCrossfadeDuration  = useAppStore((s) => s.setCrossfadeDuration)
 
   const [capturing, setCapturing] = useState(false)
   const [personOpen, setPersonOpen] = useState(false)
+  const [musicDir, setMusicDir] = useState<string>('')
   const { devices, permissionNeeded, requestPermission } = useMicDevices()
+
+  useEffect(() => {
+    window.libraryAPI.getMusicDir().then(setMusicDir)
+  }, [])
 
   const handleKeyCapture = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     e.preventDefault()
@@ -265,24 +276,29 @@ export function SettingsView() {
 
       {/* Personalización card */}
       <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setPersonOpen(!personOpen)}
-          className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-zinc-800/30 transition-colors"
-        >
+        <div className="flex items-center justify-between px-5 py-4">
           <div>
             <p className="text-sm font-semibold text-white">Personalización</p>
             <p className="text-xs text-zinc-500 mt-0.5">Color de acento y densidad de la interfaz</p>
           </div>
-          <span
-            className="text-zinc-500 transition-transform duration-200"
-            style={{ display: 'inline-block', transform: personOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={personOpen}
+            onClick={() => setPersonOpen(!personOpen)}
+            className={[
+              "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+              personOpen ? "bg-white" : "bg-zinc-700",
+            ].join(" ")}
           >
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
-              <path d="M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z"/>
-            </svg>
-          </span>
-        </button>
+            <span
+              className={[
+                "inline-block h-3.5 w-3.5 rounded-full bg-black transition-transform shadow",
+                personOpen ? "translate-x-4" : "translate-x-1",
+              ].join(" ")}
+            />
+          </button>
+        </div>
 
         {personOpen && (
           <div className="divide-y divide-zinc-800/60 border-t border-zinc-800/60">
@@ -358,6 +374,73 @@ export function SettingsView() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Crossfade card */}
+      <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4">
+          <div>
+            <p className="text-sm font-semibold text-white">Crossfade</p>
+            <p className="text-xs text-zinc-500 mt-0.5">Transición suave entre canciones</p>
+          </div>
+          <div className="flex rounded-lg border border-zinc-700 overflow-hidden">
+            {([0, 2, 4, 6, 8, 10] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setCrossfadeDuration(v)}
+                className={[
+                  "px-3 py-1.5 text-xs font-medium transition-colors",
+                  crossfadeDuration === v
+                    ? "bg-zinc-700 text-white"
+                    : "text-zinc-500 hover:text-zinc-300",
+                ].join(" ")}
+              >
+                {v === 0 ? 'Off' : `${v}s`}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Music library card */}
+      <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+        <div className="px-5 py-4 border-b border-zinc-800/60">
+          <p className="text-sm font-semibold text-white">Carpeta de música</p>
+          <p className="text-xs text-zinc-500 mt-0.5">
+            Carpeta donde se guardan las canciones importadas y descargadas
+          </p>
+        </div>
+        <div className="px-5 py-4 space-y-3">
+          <p className="text-xs text-zinc-400 font-mono break-all">{musicDir}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                window.libraryAPI.pickMusicDir().then((result) => {
+                  if (!result) return
+                  setMusicDir(result.newDir)
+                  onMusicDirChange(result.oldDir, result.newDir)
+                })
+              }}
+              className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-300 hover:border-zinc-500 hover:text-white transition-colors"
+            >
+              Cambiar carpeta
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                window.libraryAPI.resetMusicDir().then((result) => {
+                  setMusicDir(result.newDir)
+                  onMusicDirChange(result.oldDir, result.newDir)
+                })
+              }}
+              className="rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-600 hover:border-zinc-700 hover:text-zinc-400 transition-colors"
+            >
+              Restablecer
+            </button>
+          </div>
+        </div>
       </div>
 
     </section>

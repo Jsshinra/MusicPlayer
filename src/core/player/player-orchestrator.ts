@@ -10,6 +10,7 @@ export class PlayerOrchestrator {
   private syncIntervalId: number | null = null;
   private readonly syncIntervalMs = 250;
   private isAutoplayAdvancing = false;
+  private crossfadeTriggeredAt: number | null = null;
 
   private constructor() {}
 
@@ -107,6 +108,7 @@ export class PlayerOrchestrator {
     }
 
     await this.tryAutoplayNextOnTrackEnd(previousTrack, currentTrack, playbackState);
+    this.tryCrossfade(progressMs, durationMs);
   }
 
   private async tryAutoplayNextOnTrackEnd(
@@ -164,6 +166,30 @@ export class PlayerOrchestrator {
     } finally {
       this.isAutoplayAdvancing = false;
     }
+  }
+
+  private tryCrossfade(progressMs: number, durationMs: number): void {
+    const store = useAppStore.getState();
+    const crossfadeDurationMs = store.crossfadeDuration * 1000;
+    if (crossfadeDurationMs <= 0 || durationMs <= 0 || store.playbackState !== "playing") return;
+
+    // Only crossfade if song is longer than 2x the crossfade duration
+    if (durationMs < crossfadeDurationMs * 2) return;
+
+    const remainingMs = durationMs - progressMs;
+    if (remainingMs <= 0 || remainingMs > crossfadeDurationMs) return;
+
+    // Debounce — don't trigger again within crossfade window
+    const now = Date.now();
+    if (this.crossfadeTriggeredAt !== null && now - this.crossfadeTriggeredAt < crossfadeDurationMs + 1000) return;
+
+    const { queue, currentQueueIndex, repeatMode } = store;
+    const nextIndex = currentQueueIndex + 1;
+    const hasNext = nextIndex < queue.length || (repeatMode === "all" && queue.length > 0);
+    if (!hasNext) return;
+
+    this.crossfadeTriggeredAt = now;
+    void this.next();
   }
 
   private startSyncLoop(): void {

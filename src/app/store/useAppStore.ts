@@ -42,6 +42,7 @@ interface AppState {
   bgColor: string;
   uiDensity: 'compact' | 'normal';
   discordRpcEnabled: boolean;
+  crossfadeDuration: number;
 
   setSource: (source: SourceType) => void;
   setPlaybackState: (state: PlaybackState) => void;
@@ -73,6 +74,7 @@ interface AppState {
   setBgColor: (color: string) => void;
   setUiDensity: (density: 'compact' | 'normal') => void;
   setDiscordRpcEnabled: (enabled: boolean) => void;
+  setCrossfadeDuration: (v: number) => void;
 }
  
 export const useAppStore = create<AppState>()(
@@ -101,6 +103,7 @@ export const useAppStore = create<AppState>()(
       bgColor: '#000000',
       uiDensity: 'normal' as const,
       discordRpcEnabled: true,
+      crossfadeDuration: 0,
  
       setSource: (source) => set({ source }),
       setPlaybackState: (playbackState) => set({ playbackState }),
@@ -187,6 +190,7 @@ export const useAppStore = create<AppState>()(
       setBgColor: (bgColor) => set({ bgColor }),
       setUiDensity: (uiDensity) => set({ uiDensity }),
       setDiscordRpcEnabled: (discordRpcEnabled) => set({ discordRpcEnabled }),
+      setCrossfadeDuration: (crossfadeDuration) => set({ crossfadeDuration }),
     }),
     {
       name: "music-player-store",
@@ -237,6 +241,7 @@ export const useAppStore = create<AppState>()(
           bgColor: state.bgColor,
           uiDensity: state.uiDensity,
           discordRpcEnabled: state.discordRpcEnabled,
+          crossfadeDuration: state.crossfadeDuration,
         };
       },
       merge: (persistedState, currentState) => {

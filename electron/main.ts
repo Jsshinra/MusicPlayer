@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, protocol } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, Tray } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { extname, join, resolve } from 'node:path'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
@@ -10,7 +10,7 @@ import {
   startSpotifyDownload,
 } from './downloader'
 import { scrapeSpotifyPlaylist } from './spotify-scraper'
-import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir } from './library-handler'
+import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir } from './library-handler'
 import {
   initWhisperCache,
   loadWhisper,
@@ -29,6 +29,8 @@ process.env.DIST = join(__dirname, '../dist')
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST!, '../public')
 
 let win: BrowserWindow | null = null
+let tray: Tray | null = null
+let isQuitting = false
 let musicDirWatcher: ReturnType<typeof watch> | null = null
 
 // ── Synchronous file-based store ──────────────────────────────────────────────
@@ -75,6 +77,52 @@ ipcMain.on('store:remove', (event, key: string) => {
 
 // ── Window ────────────────────────────────────────────────────────────────────
 
+function createTray() {
+  const iconPath = join(__dirname, '../build/icon.ico')
+  const icon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
+  tray = new Tray(icon)
+  tray.setToolTip('Lumen')
+
+  const menu = Menu.buildFromTemplate([
+    {
+      label: 'Mostrar Lumen',
+      click: () => { win?.show(); win?.focus() },
+    },
+    { type: 'separator' },
+    {
+      label: 'Play / Pausa',
+      click: () => win?.webContents.send('media:play-pause'),
+    },
+    {
+      label: 'Siguiente',
+      click: () => win?.webContents.send('media:next'),
+    },
+    {
+      label: 'Anterior',
+      click: () => win?.webContents.send('media:previous'),
+    },
+    { type: 'separator' },
+    {
+      label: 'Salir',
+      click: () => { isQuitting = true; app.quit() },
+    },
+  ])
+
+  tray.setContextMenu(menu)
+  tray.on('double-click', () => { win?.show(); win?.focus() })
+}
+
+function restartMusicDirWatcher(dir: string) {
+  musicDirWatcher?.close()
+  musicDirWatcher = watch(dir, (eventType, filename) => {
+    if (eventType !== 'rename' || !filename) return
+    const fullPath = join(dir, filename)
+    if (!existsSync(fullPath)) {
+      win?.webContents.send('library:file-deleted', { filePath: fullPath })
+    }
+  })
+}
+
 function createWindow() {
   win = new BrowserWindow({
     title: 'Lumen',
@@ -95,18 +143,47 @@ function createWindow() {
     win.loadFile(join(process.env.DIST!, 'index.html'))
   }
 
-  // Watch MusicApp folder — notify renderer when a file is deleted
-  const musicDir = getMusicAppDir()
-  musicDirWatcher = watch(musicDir, (eventType, filename) => {
-    if (eventType !== 'rename' || !filename) return
-    const fullPath = join(musicDir, filename)
-    if (!existsSync(fullPath)) {
-      win?.webContents.send('library:file-deleted', { filePath: fullPath })
+  restartMusicDirWatcher(getMusicAppDir())
+
+  // Minimize to tray on close instead of quitting
+  win.on('close', (event) => {
+    if (!isQuitting) {
+      event.preventDefault()
+      win?.hide()
     }
   })
 }
 
 // ── Library & download IPC handlers ──────────────────────────────────────────
+
+ipcMain.handle('library:get-music-dir', () => getMusicAppDir())
+
+ipcMain.handle('library:pick-music-dir', async (): Promise<{ newDir: string; oldDir: string } | null> => {
+  const oldDir = getMusicAppDir()
+  const { filePaths, canceled } = await dialog.showOpenDialog({
+    title: 'Seleccionar carpeta de música',
+    properties: ['openDirectory', 'createDirectory'],
+  })
+  if (canceled || filePaths.length === 0) return null
+  const chosen = filePaths[0]
+  const store = readStoreSync()
+  store['music-dir'] = chosen
+  writeStoreSync(store)
+  setCustomMusicDir(chosen)
+  restartMusicDirWatcher(chosen)
+  return { newDir: chosen, oldDir }
+})
+
+ipcMain.handle('library:reset-music-dir', (): { newDir: string; oldDir: string } => {
+  const oldDir = getMusicAppDir()
+  const store = readStoreSync()
+  delete store['music-dir']
+  writeStoreSync(store)
+  setCustomMusicDir(null)
+  const newDir = getMusicAppDir()
+  restartMusicDirWatcher(newDir)
+  return { newDir, oldDir }
+})
 
 ipcMain.handle('library:pick-files', () => pickAndImportFiles())
 ipcMain.handle('library:import-from-path', (_e, filePath: string) => importFromPath(filePath))
@@ -233,6 +310,10 @@ ipcMain.on('updater:install', () => {
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
+  // Restore custom music dir from store if set
+  const savedMusicDir = readStoreSync()['music-dir']
+  if (savedMusicDir) setCustomMusicDir(savedMusicDir)
+
   initWhisperCache(app.getPath('userData'))
   void initDiscord()
 
@@ -245,6 +326,7 @@ app.whenReady().then(() => {
   })
 
   createWindow()
+  createTray()
   initAutoUpdater()
 
   // ── Media key global shortcuts ────────────────────────────────────────────
@@ -255,10 +337,12 @@ app.whenReady().then(() => {
 })
 
 app.on('before-quit', () => {
+  isQuitting = true
   cancelDownload()
   destroyDiscord()
   musicDirWatcher?.close()
   globalShortcut.unregisterAll()
+  tray?.destroy()
 })
 
 app.on('window-all-closed', () => {

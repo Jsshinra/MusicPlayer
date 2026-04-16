@@ -48,7 +48,47 @@ export default function AppLayout() {
   const removeLibraryTracks  = useAppStore((s) => s.removeLibraryTracks);
   const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
 
-  const { state: voiceState, start: startVoice, dismiss: dismissVoice } = useVoiceSearch();
+  const { state: voiceState, start: startVoice, dismiss: dismissVoice } = useVoiceSearch()
+
+  const scanAndImportDir = async () => {
+    const allPaths = await window.libraryAPI.scanMusicDir()
+    const knownPaths = new Set(
+      useAppStore.getState().libraryTracks.map((t) => t.localPath).filter(Boolean)
+    )
+    const newPaths = allPaths.filter((p) => !knownPaths.has(p))
+    if (newPaths.length === 0) return
+    const results = await Promise.allSettled(
+      newPaths.map((p) => window.libraryAPI.importFromPath(p))
+    )
+    const newTracks: Track[] = results
+      .filter((r): r is PromiseFulfilledResult<TrackMeta> => r.status === 'fulfilled')
+      .map((r) => ({
+        id: `local-${r.value.path}`,
+        source: 'local' as const,
+        title: r.value.title,
+        artist: r.value.artist,
+        album: r.value.album,
+        durationMs: r.value.durationMs,
+        uri: localPathToFileUri(r.value.path),
+        localPath: r.value.path,
+        artworkUrl: r.value.artworkPath ? localPathToFileUri(r.value.artworkPath) : undefined,
+        youtubeId: r.value.youtubeId,
+      }))
+    if (newTracks.length > 0) appendLibraryTracks(newTracks)
+  }
+
+  const handleMusicDirChange = (oldDir: string, newDir: string) => {
+    if (oldDir === newDir) return
+    // Remove tracks that lived in the old music dir
+    const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase()
+    const oldDirNorm = norm(oldDir)
+    const idsToRemove = useAppStore.getState().libraryTracks
+      .filter((t) => t.localPath && norm(t.localPath).startsWith(oldDirNorm + '/'))
+      .map((t) => t.id)
+    if (idsToRemove.length > 0) removeLibraryTracks(idsToRemove)
+    // Scan new dir and import
+    void scanAndImportDir()
+  };
 
   const handlePlaylistSelect = (id: string) => {
     setActivePlaylistId(id);
@@ -90,32 +130,7 @@ export default function AppLayout() {
     }
 
     // On startup: import any files in MusicApp that aren't in the library yet.
-    window.libraryAPI.scanMusicDir().then(async (allPaths) => {
-      const knownPaths = new Set(
-        useAppStore.getState().libraryTracks.map((t) => t.localPath).filter(Boolean)
-      )
-      const newPaths = allPaths.filter((p) => !knownPaths.has(p))
-      if (newPaths.length === 0) return
-
-      const results = await Promise.allSettled(
-        newPaths.map((p) => window.libraryAPI.importFromPath(p))
-      )
-      const newTracks: Track[] = results
-        .filter((r): r is PromiseFulfilledResult<TrackMeta> => r.status === 'fulfilled')
-        .map((r) => ({
-          id: `local-${r.value.path}`,
-          source: 'local' as const,
-          title: r.value.title,
-          artist: r.value.artist,
-          album: r.value.album,
-          durationMs: r.value.durationMs,
-          uri: localPathToFileUri(r.value.path),
-          localPath: r.value.path,
-          artworkUrl: r.value.artworkPath ? localPathToFileUri(r.value.artworkPath) : undefined,
-          youtubeId: r.value.youtubeId,
-        }))
-      if (newTracks.length > 0) appendLibraryTracks(newTracks)
-    })
+    void scanAndImportDir()
 
     // Live watch: remove tracks as soon as their file is deleted during this session.
     window.libraryAPI.onFileDeleted(({ filePath }) => {
@@ -205,7 +220,7 @@ export default function AppLayout() {
           {activeView === "library" && <LocalLibrarySection onToast={showToast} />}
           {activeView === "recents" && <RecentTracksSection />}
           {activeView === "queue" && <QueueSection />}
-          {activeView === "settings" && <SettingsView />}
+          {activeView === "settings" && <SettingsView onMusicDirChange={handleMusicDirChange} />}
           {activeView === "playlist-detail" && activePlaylistId && (
             <PlaylistDetailView
               playlistId={activePlaylistId}

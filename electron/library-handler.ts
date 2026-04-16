@@ -19,8 +19,14 @@ export interface TrackMeta {
 
 // ── Music app folder ──────────────────────────────────────────────────────────
 
+let customMusicDir: string | null = null
+
+export function setCustomMusicDir(dir: string | null): void {
+  customMusicDir = dir
+}
+
 export function getMusicAppDir(): string {
-  const dir = join(app.getPath('music'), 'MusicApp')
+  const dir = customMusicDir ?? join(app.getPath('music'), 'MusicApp')
   mkdirSync(dir, { recursive: true })
   return dir
 }

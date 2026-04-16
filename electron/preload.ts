@@ -52,6 +52,9 @@ contextBridge.exposeInMainWorld('libraryAPI', {
   checkPaths: (paths: string[]): Promise<string[]> => ipcRenderer.invoke('library:check-paths', paths),
   deleteFile: (filePath: string): Promise<void> => ipcRenderer.invoke('library:delete-file', filePath),
   scanMusicDir: (): Promise<string[]> => ipcRenderer.invoke('library:scan-music-dir'),
+  getMusicDir: (): Promise<string> => ipcRenderer.invoke('library:get-music-dir'),
+  pickMusicDir: (): Promise<{ newDir: string; oldDir: string } | null> => ipcRenderer.invoke('library:pick-music-dir'),
+  resetMusicDir: (): Promise<{ newDir: string; oldDir: string }> => ipcRenderer.invoke('library:reset-music-dir'),
   onFileDeleted: (cb: (data: { filePath: string }) => void): void => {
     ipcRenderer.on('library:file-deleted', (_e, data) => cb(data))
   },

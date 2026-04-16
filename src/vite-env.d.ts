@@ -65,6 +65,9 @@ interface Window {
     checkPaths(paths: string[]): Promise<string[]>
     deleteFile(filePath: string): Promise<void>
     scanMusicDir(): Promise<string[]>
+    getMusicDir(): Promise<string>
+    pickMusicDir(): Promise<{ newDir: string; oldDir: string } | null>
+    resetMusicDir(): Promise<{ newDir: string; oldDir: string }>
     onFileDeleted(cb: (data: { filePath: string }) => void): void
     removeFileDeletedListener(): void
   }
