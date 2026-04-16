@@ -266,7 +266,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
           )}
         </div>
         <p className="mt-2 px-3 text-[10px] text-zinc-700 tracking-wide">
-          v0.1.0 &mdash; alpha
+          v1.0.5
         </p>
       </div>
     </aside>
