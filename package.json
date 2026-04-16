@@ -86,8 +86,10 @@
       "createStartMenuShortcut": true
     },
     "publish": {
-      "provider": "generic",
-      "url": "https://lumenmusic.netlify.app/releases/"
+      "provider": "github",
+      "owner": "Jsshinra",
+      "repo": "PagLumen",
+      "releaseType": "release"
     }
   }
 }
