@@ -1,11 +1,12 @@
 {
   "name": "lumen",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder",
+    "deploy": "node scripts/deploy.mjs",
     "preview": "vite preview"
   },
   "keywords": [],

@@ -19,6 +19,9 @@ build/
 *.blockmap
 *.zip
 
+# ── Deploy scripts (personal, not part of the project) ────────
+scripts/
+
 # ── Environment & secrets ──────────────────────────────────────
 .env
 .env.*

@@ -10,7 +10,11 @@
       "Bash(node -e \"const p = require\\('./package.json'\\); console.log\\('name:', p.name, '| productName:', p.productName\\)\")",
       "Bash(ls tsconfig*.json)",
       "WebFetch(domain:lumenmusic.onrender.com)",
-      "Bash(grep -v \":0$\")"
+      "Bash(grep -v \":0$\")",
+      "Read(//c/Users/nacho/Documents/GitHub/PagLume/**)",
+      "Read(//c/Users/nacho/Documents/GitHub/**)",
+      "Bash(gh *)",
+      "Bash(winget install *)"
     ]
   }
 }
