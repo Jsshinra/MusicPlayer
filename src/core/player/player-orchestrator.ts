@@ -11,6 +11,11 @@ export class PlayerOrchestrator {
   private readonly syncIntervalMs = 250;
   private isAutoplayAdvancing = false;
   private crossfadeTriggeredAt: number | null = null;
+  // Tracks the last track ID the provider actually reported during this session.
+  // Used to detect real "track ended" events (provider had track → provider has null)
+  // vs. the app-startup case where the store has a persisted currentTrack but the
+  // provider has never had one yet.
+  private lastProviderTrackId: string | null = null;
 
   private constructor() {}
 
@@ -87,7 +92,6 @@ export class PlayerOrchestrator {
 
     const provider = this.activeProvider;
     const store = useAppStore.getState();
-    const previousTrack = store.currentTrack;
 
     const [currentTrack, playbackState, progressMs, durationMs] = await Promise.all([
       provider.getCurrentTrack(),
@@ -96,23 +100,37 @@ export class PlayerOrchestrator {
       provider.getDurationMs(),
     ]);
 
-    store.setCurrentTrack(currentTrack);
+    // Capture and advance the provider-track-id cursor.
+    const previousProviderTrackId = this.lastProviderTrackId;
+    this.lastProviderTrackId = currentTrack?.id ?? null;
+
+    const previousStoreTrack = store.currentTrack;
+
+    // Only clear the store's currentTrack when the PROVIDER genuinely had a track
+    // and lost it (real "track ended"). Otherwise — e.g. on the first sync after
+    // app startup when the store has a persisted track but the provider is empty —
+    // preserve what the store already has so the user can see and resume it.
+    if (currentTrack !== null) {
+      store.setCurrentTrack(currentTrack);
+    } else if (previousProviderTrackId !== null) {
+      store.setCurrentTrack(null);
+    }
     store.setPlaybackState(playbackState);
     store.setProgressMs(progressMs);
     store.setDurationMs(durationMs);
 
     // Registrar en recientes cuando cambia el track y está reproduciendo
-    const trackChanged = currentTrack !== null && previousTrack?.id !== currentTrack.id;
+    const trackChanged = currentTrack !== null && previousStoreTrack?.id !== currentTrack.id;
     if (trackChanged && playbackState === "playing") {
       store.addRecentTrack(currentTrack);
     }
 
-    await this.tryAutoplayNextOnTrackEnd(previousTrack, currentTrack, playbackState);
+    await this.tryAutoplayNextOnTrackEnd(previousProviderTrackId, currentTrack, playbackState);
     this.tryCrossfade(progressMs, durationMs);
   }
 
   private async tryAutoplayNextOnTrackEnd(
-    previousTrack: Track | null,
+    previousProviderTrackId: string | null,
     currentTrack: Track | null,
     playbackState: PlaybackState
   ): Promise<void> {
@@ -120,31 +138,36 @@ export class PlayerOrchestrator {
       return;
     }
 
+    // Only a real "provider track ended" event triggers autoplay — not the
+    // app-open case where the store has a persisted track and the provider is empty.
     const trackEnded =
-      previousTrack !== null && currentTrack === null && playbackState === "idle";
+      previousProviderTrackId !== null && currentTrack === null && playbackState === "idle";
     if (!trackEnded) {
       return;
     }
 
     const store = useAppStore.getState();
-    const { repeatMode, queue, currentQueueIndex } = store;
+    const { repeatMode, queue, currentQueueIndex, shuffleEnabled } = store;
 
     if (repeatMode === "one") {
-      // Replay the same track
-      if (previousTrack === null) return;
+      // Replay the track at the current queue index
+      const trackToReplay = currentQueueIndex >= 0 ? queue[currentQueueIndex] : null;
+      if (!trackToReplay) return;
       this.isAutoplayAdvancing = true;
       try {
-        await this.play(previousTrack);
+        await this.play(trackToReplay);
       } finally {
         this.isAutoplayAdvancing = false;
       }
       return;
     }
 
+    // With shuffle on and >1 tracks, there's no real "last" — next() picks a random one.
+    const shuffleActive = shuffleEnabled && queue.length > 1;
     const nextIndex = currentQueueIndex + 1;
     const isLastTrack = nextIndex >= queue.length;
 
-    if (isLastTrack && repeatMode === "all" && queue.length > 0) {
+    if (isLastTrack && repeatMode === "all" && queue.length > 0 && !shuffleActive) {
       // Loop back to start
       this.isAutoplayAdvancing = true;
       try {
@@ -156,7 +179,7 @@ export class PlayerOrchestrator {
       return;
     }
 
-    if (nextIndex < 0 || isLastTrack) {
+    if (!shuffleActive && (nextIndex < 0 || isLastTrack)) {
       return;
     }
 
@@ -292,7 +315,12 @@ export class PlayerOrchestrator {
   }
 
   public async resume(): Promise<void> {
-    if (!this.activeSource) return;
+    if (!this.activeSource) {
+      // Provider not yet initialized — treat as a cold play of the persisted track
+      const { currentTrack } = useAppStore.getState();
+      if (currentTrack) await this.play(currentTrack);
+      return;
+    }
     await this.activeProvider.resume();
     await this.syncStoreWithProvider();
   }
@@ -301,7 +329,7 @@ export class PlayerOrchestrator {
     const store = useAppStore.getState();
     const { queue, currentQueueIndex, shuffleEnabled } = store;
 
-    if (queue.length === 0) return;
+    if (queue.length === 0 || !this.activeSource) return;
 
     let nextIndex: number;
     if (shuffleEnabled && queue.length > 1) {
@@ -322,7 +350,7 @@ export class PlayerOrchestrator {
     const { queue, currentQueueIndex } = store;
     const previousIndex = currentQueueIndex - 1;
 
-    if (queue.length === 0 || previousIndex < 0) {
+    if (queue.length === 0 || !this.activeSource || previousIndex < 0) {
       return;
     }
 

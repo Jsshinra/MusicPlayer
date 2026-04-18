@@ -129,6 +129,7 @@ function createWindow() {
     width: 1024,
     height: 768,
     icon: join(__dirname, '../build/icon.ico'),
+    autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, 'preload.js'),
       nodeIntegration: false,
@@ -310,6 +311,8 @@ ipcMain.on('updater:install', () => {
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null)
+
   // Restore custom music dir from store if set
   const savedMusicDir = readStoreSync()['music-dir']
   if (savedMusicDir) setCustomMusicDir(savedMusicDir)

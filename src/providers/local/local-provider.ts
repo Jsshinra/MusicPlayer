@@ -16,10 +16,16 @@ export class LocalProvider implements MusicProvider {
 
   constructor() {}
 
+  // Quadratic taper: perceived loudness scales more naturally than linear
+  private scaledVolume(): number {
+    const v = this.volume / 100;
+    return v * v;
+  }
+
   public async initialize(): Promise<void> {
     if (this.audio) return;
     this.audio = new Audio();
-    this.audio.volume = this.volume / 100;
+    this.audio.volume = this.scaledVolume();
     this.setupEventListeners(this.audio);
   }
 
@@ -100,7 +106,7 @@ export class LocalProvider implements MusicProvider {
     this.playbackState = "playing";
     this.setupEventListeners(incoming);
 
-    const targetVol = this.volume / 100;
+    const targetVol = this.scaledVolume();
     const startTime = performance.now();
 
     const fade = () => {
@@ -136,7 +142,7 @@ export class LocalProvider implements MusicProvider {
       this.outgoingAudio = null;
     }
     if (this.audio) {
-      this.audio.volume = this.volume / 100;
+      this.audio.volume = this.scaledVolume();
     }
     this.fadeRafId = null;
     this.isCrossfading = false;
@@ -157,7 +163,7 @@ export class LocalProvider implements MusicProvider {
       this.outgoingAudio = null;
     }
     if (this.audio) {
-      this.audio.volume = this.volume / 100;
+      this.audio.volume = this.scaledVolume();
     }
     this.isCrossfading = false;
   }
@@ -195,14 +201,14 @@ export class LocalProvider implements MusicProvider {
   public async setVolume(volume: number): Promise<void> {
     this.volume = Math.max(0, Math.min(100, volume));
     if (this.audio && !this.isCrossfading) {
-      this.audio.volume = this.volume / 100;
+      this.audio.volume = this.scaledVolume();
     }
     // During crossfade the RAF handles volume scaling — it reads this.volume each frame
   }
 
   public setMuted(muted: boolean): void {
     if (this.audio) {
-      this.audio.volume = muted ? 0 : this.volume / 100;
+      this.audio.volume = muted ? 0 : this.scaledVolume();
     }
     if (this.isCrossfading && this.outgoingAudio) {
       this.outgoingAudio.volume = 0;
