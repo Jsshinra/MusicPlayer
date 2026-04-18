@@ -48,7 +48,8 @@ export default function AppLayout() {
   const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
   const currentTrackForRpc  = useAppStore((s) => s.currentTrack)
   const playbackStateForRpc = useAppStore((s) => s.playbackState)
-  const progressMsForRpc    = useAppStore((s) => s.progressMs);
+  const progressMsForRpc    = useAppStore((s) => s.progressMs)
+  const playlists           = useAppStore((s) => s.playlists)
   const libraryTracks        = useAppStore((s) => s.libraryTracks);
   const removeLibraryTracks  = useAppStore((s) => s.removeLibraryTracks);
   const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
@@ -193,6 +194,15 @@ export default function AppLayout() {
   // progressMs is intentionally excluded — we only re-send on track/state change
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrackForRpc?.id, playbackStateForRpc, discordRpcEnabled])
+
+  // Discord Rich Presence — update view label when browsing
+  useEffect(() => {
+    if (!discordRpcEnabled) return
+    const playlistName = activePlaylistId
+      ? playlists.find(p => p.id === activePlaylistId)?.name
+      : undefined
+    window.discordAPI.setView(activeView, playlistName)
+  }, [activeView, activePlaylistId, discordRpcEnabled, playlists])
 
   // Discord Rich Presence — re-send fresh state when Discord reconnects
   useEffect(() => {

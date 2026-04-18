@@ -32,6 +32,8 @@ let enabled = true
 // Last known state — re-applied after a reconnect
 let lastTrack: DiscordTrack | null = null
 let lastPlaying = false
+let lastView = 'library'
+let lastViewLabel = 'Explorando biblioteca'
 
 // Called when the connection is established (used to request a fresh state from renderer)
 let onReconnectCallback: (() => void) | null = null
@@ -61,11 +63,12 @@ async function connect(): Promise<void> {
     isConnecting = false
     console.log('[discord] connected')
 
-    // Ask the renderer for fresh state (correct progressMs) instead of using stale lastTrack
+    // Apply lastTrack immediately, then ask renderer for a fresh update (with correct progressMs)
+    if (lastTrack) {
+      await applyActivity(lastTrack, lastPlaying)
+    }
     if (onReconnectCallback) {
       onReconnectCallback()
-    } else if (lastTrack) {
-      await applyActivity(lastTrack, lastPlaying)
     }
   } catch (err) {
     isConnecting = false
@@ -85,10 +88,20 @@ function scheduleReconnect(): void {
 
 // ── Activity ──────────────────────────────────────────────────────────────────
 
-async function applyActivity(track: DiscordTrack, playing: boolean): Promise<void> {
+async function applyActivity(track: DiscordTrack | null, playing: boolean): Promise<void> {
   if (!rpc) return
 
   try {
+    if (!track) {
+      await rpc.setActivity({
+        details: lastViewLabel,
+        largeImageKey: 'lumen',
+        instance: false,
+      })
+      console.log('[discord] browsing:', lastViewLabel)
+      return
+    }
+
     const timeText = track.durationMs > 0
       ? `${formatMs(track.progressMs)} / ${formatMs(track.durationMs)}`
       : formatMs(track.progressMs)
@@ -114,7 +127,6 @@ async function applyActivity(track: DiscordTrack, playing: boolean): Promise<voi
     console.log('[discord] activity set:', track.title, playing ? '▶' : '⏸')
   } catch (err) {
     console.warn('[discord] setActivity failed, assuming dead connection:', err)
-    // Connection dropped silently — clean up and reconnect
     rpc = null
     scheduleReconnect()
   }
@@ -140,12 +152,28 @@ export async function updateDiscordActivity(
     return
   }
 
-  if (!track) {
-    try { await rpc.clearActivity() } catch { /* ignore */ }
-    return
-  }
-
   await applyActivity(track, playing)
+}
+
+const VIEW_LABELS: Record<string, string> = {
+  library:           'Explorando biblioteca',
+  recents:           'Explorando recientes',
+  queue:             'Viendo la cola',
+  download:          'Descargando música',
+  'spotify-download':'Descargando música',
+  settings:          'En ajustes',
+}
+
+export function setDiscordView(view: string, playlistName?: string): void {
+  lastView = view
+  lastViewLabel = view === 'playlist-detail' && playlistName
+    ? `Explorando: ${playlistName}`
+    : (VIEW_LABELS[view] ?? 'Explorando Lumen')
+
+  // Only update Discord if there's no track playing
+  if (!lastTrack && enabled && rpc) {
+    void applyActivity(null, false)
+  }
 }
 
 export function setDiscordEnabled(value: boolean): void {

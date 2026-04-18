@@ -126,6 +126,9 @@ contextBridge.exposeInMainWorld('discordAPI', {
   setEnabled: (value: boolean): void => {
     ipcRenderer.send('discord:set-enabled', value)
   },
+  setView: (view: string, playlistName?: string): void => {
+    ipcRenderer.send('discord:set-view', { view, playlistName })
+  },
   onReconnected: (cb: () => void): void => {
     ipcRenderer.on('discord:reconnected', cb)
   },

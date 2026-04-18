@@ -21,6 +21,7 @@ import {
   initDiscord,
   updateDiscordActivity,
   setDiscordEnabled,
+  setDiscordView,
   setOnReconnect,
   destroyDiscord,
 } from './discord-handler'
@@ -336,6 +337,10 @@ ipcMain.on('discord:set-enabled', (_e, value: boolean) => {
   setDiscordEnabled(value)
 })
 
+ipcMain.on('discord:set-view', (_e, { view, playlistName }: { view: string; playlistName?: string }) => {
+  setDiscordView(view, playlistName)
+})
+
 setOnReconnect(() => {
   win?.webContents.send('discord:reconnected')
 })
@@ -377,7 +382,6 @@ app.whenReady().then(() => {
   if (savedMusicDir) setCustomMusicDir(savedMusicDir)
 
   initWhisperCache(app.getPath('userData'))
-  void initDiscord()
 
   protocol.registerFileProtocol('file', (request, callback) => {
     const url = request.url.replace('file:///', '')
@@ -388,6 +392,7 @@ app.whenReady().then(() => {
   })
 
   createWindow()
+  void initDiscord()
   createTray()
   initAutoUpdater()
 

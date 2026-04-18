@@ -68,6 +68,7 @@ interface Window {
   discordAPI: {
     update(track: { title: string; artist?: string; progressMs: number; durationMs: number; youtubeId?: string } | null, playing: boolean): void
     setEnabled(value: boolean): void
+    setView(view: string, playlistName?: string): void
     onReconnected(cb: () => void): void
     removeReconnectedListener(): void
   }
