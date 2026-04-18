@@ -30,6 +30,7 @@ process.env.DIST = join(__dirname, '../dist')
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST!, '../public')
 
 let win: BrowserWindow | null = null
+let miniWin: BrowserWindow | null = null
 let tray: Tray | null = null
 let isQuitting = false
 let musicDirWatcher: ReturnType<typeof watch> | null = null
@@ -155,6 +156,59 @@ function createWindow() {
     }
   })
 }
+
+// ── Mini player window ────────────────────────────────────────────────────────
+
+function createMiniWindow() {
+  if (miniWin && !miniWin.isDestroyed()) {
+    miniWin.focus()
+    return
+  }
+  miniWin = new BrowserWindow({
+    width: 320,
+    height: 88,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    hasShadow: true,
+    webPreferences: {
+      preload: join(__dirname, 'preload.js'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      webSecurity: false,
+    },
+  })
+
+  if (process.env.VITE_DEV_SERVER_URL) {
+    miniWin.loadURL(`${process.env.VITE_DEV_SERVER_URL}?mini=1`)
+  } else {
+    miniWin.loadFile(join(process.env.DIST!, 'index.html'), { query: { mini: '1' } })
+  }
+
+  miniWin.on('closed', () => {
+    miniWin = null
+    win?.webContents.send('mini-player:closed')
+  })
+}
+
+ipcMain.on('mini-player:open', () => createMiniWindow())
+
+ipcMain.on('mini-player:close', () => {
+  miniWin?.close()
+  miniWin = null
+})
+
+ipcMain.on('mini-player:state', (_e, state: unknown) => {
+  if (miniWin && !miniWin.isDestroyed()) {
+    miniWin.webContents.send('mini-player:state', state)
+  }
+})
+
+ipcMain.on('mini-player:command', (_e, cmd: unknown) => {
+  win?.webContents.send('mini-player:command', cmd)
+})
 
 // ── Library & download IPC handlers ──────────────────────────────────────────
 

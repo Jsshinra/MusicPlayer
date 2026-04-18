@@ -30,7 +30,35 @@ interface YoutubeSearchResult {
   viewCount: number | null
 }
 
+interface MiniPlayerState {
+  title: string
+  artist: string
+  artworkUrl: string | null
+  isPlaying: boolean
+  progressMs: number
+  durationMs: number
+  canGoPrev: boolean
+  canGoNext: boolean
+}
+
+type MiniPlayerCommand =
+  | { type: 'play-pause' }
+  | { type: 'next' }
+  | { type: 'prev' }
+  | { type: 'seek'; value: number }
+  | { type: 'close' }
+
 interface Window {
+  miniPlayerAPI: {
+    open(): void
+    close(): void
+    sendState(state: MiniPlayerState): void
+    sendCommand(cmd: MiniPlayerCommand): void
+    onState(cb: (state: MiniPlayerState) => void): void
+    onCommand(cb: (cmd: MiniPlayerCommand) => void): void
+    onClosed(cb: () => void): void
+    removeAllListeners(): void
+  }
   updaterAPI: {
     onUpdateAvailable(cb: () => void): void
     onUpdateDownloaded(cb: () => void): void

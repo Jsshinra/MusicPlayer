@@ -36,6 +36,13 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Mini player window — transparent background so rounded corners work */
+body.mini-player {
+  background: transparent;
+  min-height: unset;
+  overflow: hidden;
+}
+
 
 
 code {

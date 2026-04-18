@@ -27,6 +27,9 @@ export default function AppLayout() {
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
+  const [isMiniPlayerOpen, setIsMiniPlayerOpen] = useState(false);
+
+  // ── Mini player window sync ───────────────────────────────────────────────
   const [toast, setToast] = useState<{ message: string; key: number } | null>(null);
   const [updateState, setUpdateState] = useState<'idle' | 'downloading' | 'ready'>('idle');
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -228,6 +231,50 @@ export default function AppLayout() {
     return () => window.voiceAPI.removeTriggerListener()
   }, [handleVoiceTrigger])
 
+  // Mini player — open/close window
+  useEffect(() => {
+    if (isMiniPlayerOpen) window.miniPlayerAPI.open()
+    else window.miniPlayerAPI.close()
+  }, [isMiniPlayerOpen])
+
+  // Mini player — sync playback state to mini window
+  useEffect(() => {
+    if (!isMiniPlayerOpen) return
+    const s = useAppStore.getState()
+    window.miniPlayerAPI.sendState({
+      title: s.currentTrack?.title ?? 'Nothing playing',
+      artist: s.currentTrack?.artist ?? '',
+      artworkUrl: s.currentTrack?.artworkUrl ?? null,
+      isPlaying: s.playbackState === 'playing',
+      progressMs: s.progressMs,
+      durationMs: s.durationMs,
+      canGoPrev: s.currentQueueIndex > 0,
+      canGoNext: s.currentQueueIndex >= 0 && s.currentQueueIndex < s.queue.length - 1,
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMiniPlayerOpen, currentTrackForRpc?.id, playbackStateForRpc, progressMsForRpc])
+
+  // Mini player — handle commands from mini window + window closed externally
+  useEffect(() => {
+    window.miniPlayerAPI.onCommand((cmd) => {
+      const c = cmd as MiniPlayerCommand
+      if (c.type === 'play-pause') {
+        if (useAppStore.getState().playbackState === 'playing') void playerOrchestrator.pause()
+        else void playerOrchestrator.resume()
+      } else if (c.type === 'next') {
+        void playerOrchestrator.next()
+      } else if (c.type === 'prev') {
+        void playerOrchestrator.previous()
+      } else if (c.type === 'seek') {
+        void playerOrchestrator.seek(c.value)
+      } else if (c.type === 'close') {
+        setIsMiniPlayerOpen(false)
+      }
+    })
+    window.miniPlayerAPI.onClosed(() => setIsMiniPlayerOpen(false))
+    return () => window.miniPlayerAPI.removeAllListeners()
+  }, [])
+
   return (
     <div className="relative flex h-screen overflow-hidden text-white gap-3 p-3" style={{ backgroundColor: bgColor }}>
       <AmbientGlow />
@@ -290,7 +337,11 @@ export default function AppLayout() {
             </button>
           </div>
         )}
-        <PlayerBar onExpandNowPlaying={() => setIsNowPlayingOpen(true)} />
+        <PlayerBar
+          onExpandNowPlaying={() => setIsNowPlayingOpen(true)}
+          onToggleMiniPlayer={() => setIsMiniPlayerOpen((v) => !v)}
+          miniPlayerActive={isMiniPlayerOpen}
+        />
       </div>
 
       {isCreateModalOpen && (

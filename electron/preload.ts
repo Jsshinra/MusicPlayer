@@ -151,6 +151,28 @@ contextBridge.exposeInMainWorld('updaterAPI', {
   },
 })
 
+// Mini player API
+contextBridge.exposeInMainWorld('miniPlayerAPI', {
+  open: (): void => ipcRenderer.send('mini-player:open'),
+  close: (): void => ipcRenderer.send('mini-player:close'),
+  sendState: (state: unknown): void => ipcRenderer.send('mini-player:state', state),
+  sendCommand: (cmd: unknown): void => ipcRenderer.send('mini-player:command', cmd),
+  onState: (cb: (state: unknown) => void): void => {
+    ipcRenderer.on('mini-player:state', (_e, state) => cb(state))
+  },
+  onCommand: (cb: (cmd: unknown) => void): void => {
+    ipcRenderer.on('mini-player:command', (_e, cmd) => cb(cmd))
+  },
+  onClosed: (cb: () => void): void => {
+    ipcRenderer.on('mini-player:closed', cb)
+  },
+  removeAllListeners: (): void => {
+    ipcRenderer.removeAllListeners('mini-player:state')
+    ipcRenderer.removeAllListeners('mini-player:command')
+    ipcRenderer.removeAllListeners('mini-player:closed')
+  },
+})
+
 // Spotify API
 contextBridge.exposeInMainWorld('spotifyAPI', {
   scrapePlaylist: (url: string) =>

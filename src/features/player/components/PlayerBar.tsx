@@ -76,7 +76,16 @@ function IconRepeat({ mode }: { mode: RepeatMode }) {
 
 /* ─────────────────────────────────────────────────────────── */
 
-export function PlayerBar({ onExpandNowPlaying }: { onExpandNowPlaying?: () => void }) {
+function IconMiniPlayer() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M0 3.5A1.5 1.5 0 0 1 1.5 2h13A1.5 1.5 0 0 1 16 3.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 0 12.5v-9zM1.5 3a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h13a.5.5 0 0 0 .5-.5v-9a.5.5 0 0 0-.5-.5h-13z"/>
+      <path d="M8 8.5a.5.5 0 0 1 .5-.5h5a.5.5 0 0 1 .5.5v3a.5.5 0 0 1-.5.5h-5a.5.5 0 0 1-.5-.5v-3z"/>
+    </svg>
+  );
+}
+
+export function PlayerBar({ onExpandNowPlaying, onToggleMiniPlayer, miniPlayerActive }: { onExpandNowPlaying?: () => void; onToggleMiniPlayer?: () => void; miniPlayerActive?: boolean }) {
   /* ── state ───────────────────────────────────────────────── */
   const currentTrack = useAppStore((s) => s.currentTrack);
   const playbackState = useAppStore((s) => s.playbackState);
@@ -278,15 +287,23 @@ export function PlayerBar({ onExpandNowPlaying }: { onExpandNowPlaying?: () => v
           </button>
         </div>
 
-        {/* RIGHT — volume + playback state badge */}
+        {/* RIGHT — volume + mini player toggle */}
         <div className="flex items-center justify-end gap-3">
-          {/* State badge */}
-          <span className="rounded text-[10px] font-medium uppercase tracking-widest text-zinc-600">
-            {playbackState}
-          </span>
+          {/* Mini player toggle */}
+          <button
+            type="button"
+            aria-label="Toggle mini player"
+            onClick={onToggleMiniPlayer}
+            className={[
+              "transition-colors",
+              miniPlayerActive ? "text-white" : "text-zinc-600 hover:text-zinc-400",
+            ].join(" ")}
+          >
+            <IconMiniPlayer />
+          </button>
 
           {/* Volume */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-1">
             <span className="text-zinc-600">
               <IconVolume muted={volume === 0} />
             </span>
