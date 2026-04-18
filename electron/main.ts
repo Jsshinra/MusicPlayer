@@ -21,6 +21,7 @@ import {
   initDiscord,
   updateDiscordActivity,
   setDiscordEnabled,
+  setOnReconnect,
   destroyDiscord,
 } from './discord-handler'
 import type { DiscordTrack } from './discord-handler'
@@ -279,6 +280,10 @@ ipcMain.on('discord:update', (_e, { track, playing }: { track: DiscordTrack | nu
 
 ipcMain.on('discord:set-enabled', (_e, value: boolean) => {
   setDiscordEnabled(value)
+})
+
+setOnReconnect(() => {
+  win?.webContents.send('discord:reconnected')
 })
 
 // ── Auto-updater ──────────────────────────────────────────────────────────────

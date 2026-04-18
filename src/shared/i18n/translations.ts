@@ -1,0 +1,321 @@
+export type Language = 'es' | 'en'
+
+type Translations = {
+  browse: string
+  library: string
+  queue: string
+  recentlyPlayed: string
+  youtubeDownloader: string
+  spotifyDownloader: string
+  playlists: string
+  noPlaylistsYet: string
+  settings: string
+  addSongs: string
+  songs: string
+  artists: string
+  titleColumn: string
+  backToArtists: string
+  noTracksImported: string
+  noSongsYet: string
+  addFirstSong: string
+  dragDropHint: string
+  searchPlaceholder: string
+  clearSearch: string
+  noResultsFor: string
+  dropAudioHere: string
+  unknownArtist: string
+  removedFromLibrary: (title: string) => string
+  addedToQueue: (title: string) => string
+  addedToPlaylist: string
+  alreadyInAllPlaylists: string
+  trackCount: (n: number) => string
+  artistCount: (n: number) => string
+  songCount: (n: number) => string
+  queueTitle: string
+  noTracksInQueue: string
+  queueEmpty: string
+  playFromLibraryHint: string
+  nowPlaying: string
+  upNext: string
+  alreadyPlayed: string
+  tapToAddToEnd: string
+  recentlyPlayedTitle: string
+  nothingPlayedYet: string
+  songsWillAppearHere: string
+  clear: string
+  playlist: string
+  playAll: string
+  deletePlaylist: string
+  noSongsInPlaylist: string
+  playlistNotFound: string
+  change: string
+  newPlaylist: string
+  nameLabel: string
+  myPlaylistPlaceholder: string
+  addSongsLabel: string
+  selectedCount: (n: number) => string
+  noSongsInLibraryYet: string
+  searchSongs: string
+  cancel: string
+  create: string
+  settingsTitle: string
+  voiceSearch: string
+  voiceSearchDescription: string
+  triggerKey: string
+  triggerKeyDescription: string
+  microphone: string
+  microphoneDescription: string
+  allowMicrophone: string
+  systemDefault: string
+  recognitionLanguage: string
+  recognitionLanguageDescription: string
+  voiceModel: string
+  voiceModelDescription: string
+  commandReference: string
+  discordRichPresence: string
+  discordRichPresenceDescription: string
+  personalization: string
+  personalizationDescription: string
+  accentColorLabel: string
+  accentColorDescription: string
+  backgroundColorLabel: string
+  backgroundColorDescription: string
+  density: string
+  densityDescription: string
+  normalDensity: string
+  compactDensity: string
+  crossfade: string
+  crossfadeDescription: string
+  musicFolder: string
+  musicFolderDescription: string
+  changeFolder: string
+  resetFolder: string
+  appLanguageLabel: string
+  appLanguageDescription: string
+  loadingVoiceModel: string
+  firstTimeSetup: string
+  listening: string
+  secondsRemaining: (n: number) => string
+  transcribing: string
+  noCommandMatched: string
+  clickToClose: string
+  downloadingUpdate: string
+  newVersionReady: string
+  installAndRestart: string
+  of: string
+  queueCounter: (current: number, total: number) => string
+}
+
+const es: Translations = {
+  browse: 'Explorar',
+  library: 'Biblioteca',
+  queue: 'Cola',
+  recentlyPlayed: 'Reproducidas recientemente',
+  youtubeDownloader: 'Descargar de YouTube',
+  spotifyDownloader: 'Descargar de Spotify',
+  playlists: 'Playlists',
+  noPlaylistsYet: 'Aún no hay playlists',
+  settings: 'Configuración',
+  addSongs: 'Agregar canciones',
+  songs: 'Canciones',
+  artists: 'Artistas',
+  titleColumn: 'Título',
+  backToArtists: 'Artistas',
+  noTracksImported: 'Sin canciones importadas',
+  noSongsYet: 'Aún no hay canciones',
+  addFirstSong: 'Agrega tu primera canción',
+  dragDropHint: 'o arrastra archivos aquí',
+  searchPlaceholder: 'Buscar por título o artista…',
+  clearSearch: 'Limpiar búsqueda',
+  noResultsFor: 'Sin resultados para',
+  dropAudioHere: 'Suelta archivos de audio aquí',
+  unknownArtist: 'Artista desconocido',
+  removedFromLibrary: (title) => `"${title}" eliminado de la biblioteca`,
+  addedToQueue: (title) => `"${title}" añadido a la cola`,
+  addedToPlaylist: 'Agregado a',
+  alreadyInAllPlaylists: 'Ya está en todas las playlists',
+  trackCount: (n) => `${n} ${n === 1 ? 'pista' : 'pistas'}`,
+  artistCount: (n) => `${n} ${n === 1 ? 'artista' : 'artistas'}`,
+  songCount: (n) => `${n} ${n === 1 ? 'canción' : 'canciones'}`,
+  queueTitle: 'Cola',
+  noTracksInQueue: 'Sin pistas en cola',
+  queueEmpty: 'La cola está vacía',
+  playFromLibraryHint: 'Reproduce una canción de tu biblioteca para empezar',
+  nowPlaying: 'Reproduciendo ahora',
+  upNext: 'A continuación',
+  alreadyPlayed: 'Ya reproducidas',
+  tapToAddToEnd: 'Toca una pista para añadirla al final de la cola',
+  recentlyPlayedTitle: 'Reproducidas recientemente',
+  nothingPlayedYet: 'Nada reproducido aún',
+  songsWillAppearHere: 'Las canciones que reproduzcas aparecerán aquí',
+  clear: 'Limpiar',
+  playlist: 'Playlist',
+  playAll: 'Reproducir todo',
+  deletePlaylist: 'Eliminar playlist',
+  noSongsInPlaylist: 'No hay canciones en esta playlist',
+  playlistNotFound: 'Playlist no encontrada',
+  change: 'Cambiar',
+  newPlaylist: 'Nueva playlist',
+  nameLabel: 'Nombre',
+  myPlaylistPlaceholder: 'Mi playlist',
+  addSongsLabel: 'Agregar canciones',
+  selectedCount: (n) => `${n} seleccionada${n === 1 ? '' : 's'}`,
+  noSongsInLibraryYet: 'Aún no hay canciones en la biblioteca',
+  searchSongs: 'Buscar canciones...',
+  cancel: 'Cancelar',
+  create: 'Crear',
+  settingsTitle: 'Configuración',
+  voiceSearch: 'Búsqueda por voz',
+  voiceSearchDescription: 'Presiona una tecla para escuchar. Di una canción o comando.',
+  triggerKey: 'Tecla de activación',
+  triggerKeyDescription: 'Tecla que activa la búsqueda por voz',
+  microphone: 'Micrófono',
+  microphoneDescription: 'Dispositivo de entrada para el reconocimiento de voz',
+  allowMicrophone: 'Permitir micrófono',
+  systemDefault: 'Predeterminado del sistema',
+  recognitionLanguage: 'Idioma de reconocimiento',
+  recognitionLanguageDescription: 'Idioma utilizado para el reconocimiento de voz',
+  voiceModel: 'Modelo de voz',
+  voiceModelDescription: 'Whisper Base · ~74 MB · sin conexión · descarga en primer uso',
+  commandReference: 'Referencia de comandos',
+  discordRichPresence: 'Discord Rich Presence',
+  discordRichPresenceDescription: 'Muestra la canción que estás escuchando como actividad en Discord',
+  personalization: 'Personalización',
+  personalizationDescription: 'Color de acento y densidad de la interfaz',
+  accentColorLabel: 'Color de acento',
+  accentColorDescription: 'Afecta la barra de progreso y los indicadores activos',
+  backgroundColorLabel: 'Color de fondo',
+  backgroundColorDescription: 'Cambia el color base de la interfaz',
+  density: 'Densidad',
+  densityDescription: 'Espaciado entre canciones en la biblioteca',
+  normalDensity: 'Normal',
+  compactDensity: 'Compacto',
+  crossfade: 'Crossfade',
+  crossfadeDescription: 'Transición suave entre canciones',
+  musicFolder: 'Carpeta de música',
+  musicFolderDescription: 'Carpeta donde se guardan las canciones importadas y descargadas',
+  changeFolder: 'Cambiar carpeta',
+  resetFolder: 'Restablecer',
+  appLanguageLabel: 'Idioma',
+  appLanguageDescription: 'Idioma de la interfaz',
+  loadingVoiceModel: 'Cargando modelo de voz…',
+  firstTimeSetup: 'Primera vez — descarga de ~74 MB',
+  listening: 'Escuchando…',
+  secondsRemaining: (n) => `${n}s restantes`,
+  transcribing: 'Transcribiendo…',
+  noCommandMatched: 'Comando no reconocido',
+  clickToClose: 'Haz clic en cualquier lugar para cerrar',
+  downloadingUpdate: 'Descargando actualización...',
+  newVersionReady: 'Nueva versión lista para instalar',
+  installAndRestart: 'Instalar y reiniciar',
+  of: 'de',
+  queueCounter: (current, total) => `${current} de ${total}`,
+}
+
+const en: Translations = {
+  browse: 'Browse',
+  library: 'Library',
+  queue: 'Queue',
+  recentlyPlayed: 'Recently played',
+  youtubeDownloader: 'YouTube Downloader',
+  spotifyDownloader: 'Spotify Downloader',
+  playlists: 'Playlists',
+  noPlaylistsYet: 'No playlists yet',
+  settings: 'Settings',
+  addSongs: 'Add songs',
+  songs: 'Songs',
+  artists: 'Artists',
+  titleColumn: 'Title',
+  backToArtists: 'Artists',
+  noTracksImported: 'No tracks imported',
+  noSongsYet: 'No songs imported yet',
+  addFirstSong: 'Add your first song',
+  dragDropHint: 'or drag & drop files here',
+  searchPlaceholder: 'Search by title or artist…',
+  clearSearch: 'Clear search',
+  noResultsFor: 'No results for',
+  dropAudioHere: 'Drop audio files here',
+  unknownArtist: 'Unknown artist',
+  removedFromLibrary: (title) => `"${title}" removed from library`,
+  addedToQueue: (title) => `"${title}" added to queue`,
+  addedToPlaylist: 'Added to',
+  alreadyInAllPlaylists: 'Already in all playlists',
+  trackCount: (n) => `${n} track${n === 1 ? '' : 's'}`,
+  artistCount: (n) => `${n} artist${n === 1 ? '' : 's'}`,
+  songCount: (n) => `${n} song${n === 1 ? '' : 's'}`,
+  queueTitle: 'Queue',
+  noTracksInQueue: 'No tracks in queue',
+  queueEmpty: 'Queue is empty',
+  playFromLibraryHint: 'Play a song from your library to start',
+  nowPlaying: 'Now playing',
+  upNext: 'Up next',
+  alreadyPlayed: 'Already played',
+  tapToAddToEnd: 'Tap a track to add it to the end of the queue',
+  recentlyPlayedTitle: 'Recently played',
+  nothingPlayedYet: 'Nothing played yet',
+  songsWillAppearHere: 'Songs you play will appear here',
+  clear: 'Clear',
+  playlist: 'Playlist',
+  playAll: 'Play all',
+  deletePlaylist: 'Delete playlist',
+  noSongsInPlaylist: 'No songs in this playlist',
+  playlistNotFound: 'Playlist not found',
+  change: 'Change',
+  newPlaylist: 'New playlist',
+  nameLabel: 'Name',
+  myPlaylistPlaceholder: 'My playlist',
+  addSongsLabel: 'Add songs',
+  selectedCount: (n) => `${n} selected`,
+  noSongsInLibraryYet: 'No songs in library yet',
+  searchSongs: 'Search songs...',
+  cancel: 'Cancel',
+  create: 'Create',
+  settingsTitle: 'Settings',
+  voiceSearch: 'Voice search',
+  voiceSearchDescription: 'Press a key to start listening. Say a song or command.',
+  triggerKey: 'Trigger key',
+  triggerKeyDescription: 'Key that activates voice search',
+  microphone: 'Microphone',
+  microphoneDescription: 'Input device for voice recognition',
+  allowMicrophone: 'Allow microphone',
+  systemDefault: 'System default',
+  recognitionLanguage: 'Recognition language',
+  recognitionLanguageDescription: 'Language used for speech recognition',
+  voiceModel: 'Voice model',
+  voiceModelDescription: 'Whisper Base · ~74 MB · offline · downloaded on first use',
+  commandReference: 'Command reference',
+  discordRichPresence: 'Discord Rich Presence',
+  discordRichPresenceDescription: 'Shows the song you\'re listening to as an activity on Discord',
+  personalization: 'Personalization',
+  personalizationDescription: 'Accent color and interface density',
+  accentColorLabel: 'Accent color',
+  accentColorDescription: 'Affects the progress bar and active indicators',
+  backgroundColorLabel: 'Background color',
+  backgroundColorDescription: 'Changes the base color of the interface',
+  density: 'Density',
+  densityDescription: 'Spacing between songs in the library',
+  normalDensity: 'Normal',
+  compactDensity: 'Compact',
+  crossfade: 'Crossfade',
+  crossfadeDescription: 'Smooth transition between songs',
+  musicFolder: 'Music folder',
+  musicFolderDescription: 'Folder where imported and downloaded songs are saved',
+  changeFolder: 'Change folder',
+  resetFolder: 'Reset',
+  appLanguageLabel: 'Language',
+  appLanguageDescription: 'Interface language',
+  loadingVoiceModel: 'Loading voice model…',
+  firstTimeSetup: 'First-time setup — ~74 MB download',
+  listening: 'Listening…',
+  secondsRemaining: (n) => `${n}s remaining`,
+  transcribing: 'Transcribing…',
+  noCommandMatched: 'No command matched',
+  clickToClose: 'Click anywhere to close',
+  downloadingUpdate: 'Downloading update...',
+  newVersionReady: 'New version ready to install',
+  installAndRestart: 'Install and restart',
+  of: 'of',
+  queueCounter: (current, total) => `${current} of ${total}`,
+}
+
+export const translations: Record<Language, Translations> = { es, en }

@@ -126,6 +126,12 @@ contextBridge.exposeInMainWorld('discordAPI', {
   setEnabled: (value: boolean): void => {
     ipcRenderer.send('discord:set-enabled', value)
   },
+  onReconnected: (cb: () => void): void => {
+    ipcRenderer.on('discord:reconnected', cb)
+  },
+  removeReconnectedListener: (): void => {
+    ipcRenderer.removeAllListeners('discord:reconnected')
+  },
 })
 
 // Auto-updater API

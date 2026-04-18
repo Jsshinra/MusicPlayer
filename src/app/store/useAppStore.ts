@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { SourceType, PlaybackState, Track, Playlist } from "../../shared/types/music";
 import { localPathToFileUri } from "../../shared/utils/local-file-uri";
+import type { Language } from "../../shared/i18n/translations";
  
 const MAX_RECENT_TRACKS = 20;
 
@@ -43,6 +44,7 @@ interface AppState {
   uiDensity: 'compact' | 'normal';
   discordRpcEnabled: boolean;
   crossfadeDuration: number;
+  appLanguage: Language;
 
   setSource: (source: SourceType) => void;
   setPlaybackState: (state: PlaybackState) => void;
@@ -75,6 +77,7 @@ interface AppState {
   setUiDensity: (density: 'compact' | 'normal') => void;
   setDiscordRpcEnabled: (enabled: boolean) => void;
   setCrossfadeDuration: (v: number) => void;
+  setAppLanguage: (lang: Language) => void;
 }
  
 export const useAppStore = create<AppState>()(
@@ -104,6 +107,7 @@ export const useAppStore = create<AppState>()(
       uiDensity: 'normal' as const,
       discordRpcEnabled: true,
       crossfadeDuration: 0,
+      appLanguage: 'es' as Language,
  
       setSource: (source) => set({ source }),
       setPlaybackState: (playbackState) => set({ playbackState }),
@@ -191,6 +195,7 @@ export const useAppStore = create<AppState>()(
       setUiDensity: (uiDensity) => set({ uiDensity }),
       setDiscordRpcEnabled: (discordRpcEnabled) => set({ discordRpcEnabled }),
       setCrossfadeDuration: (crossfadeDuration) => set({ crossfadeDuration }),
+      setAppLanguage: (appLanguage) => set({ appLanguage }),
     }),
     {
       name: "music-player-store",
@@ -242,6 +247,7 @@ export const useAppStore = create<AppState>()(
           uiDensity: state.uiDensity,
           discordRpcEnabled: state.discordRpcEnabled,
           crossfadeDuration: state.crossfadeDuration,
+          appLanguage: state.appLanguage,
         };
       },
       merge: (persistedState, currentState) => {
@@ -294,6 +300,9 @@ export const useAppStore = create<AppState>()(
             currentQueueIndex: typedPersisted.currentQueueIndex ?? -1,
             currentTrack: persistedCurrentTrack,
             playlists: persistedPlaylists,
+            appLanguage: (typedPersisted.appLanguage === 'en' || typedPersisted.appLanguage === 'es')
+              ? typedPersisted.appLanguage
+              : currentState.appLanguage,
             playbackState: "idle",
             progressMs: 0,
             durationMs: 0,

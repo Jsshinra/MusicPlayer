@@ -1,6 +1,7 @@
 import { useEffect, useCallback, useRef, useState } from "react";
 import { localPathToFileUri } from "../../shared/utils/local-file-uri";
 import type { Track } from "../../shared/types/music";
+import { useTranslation } from "../../shared/i18n/useTranslation";
 import { LocalLibrarySection } from "../../features/library/components/LocalLibrarySection";
 import { RecentTracksSection } from "../../features/library/components/RecentTracksSection";
 import { QueueSection } from "../../features/library/components/QueueSection";
@@ -21,6 +22,7 @@ import { playerOrchestrator } from "../../core/player/player-orchestrator";
 export type ActiveView = "library" | "recents" | "queue" | "download" | "spotify-download" | "playlist-detail" | "settings";
 
 export default function AppLayout() {
+  const t = useTranslation();
   const [activeView, setActiveView] = useState<ActiveView>("library");
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -189,6 +191,28 @@ export default function AppLayout() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrackForRpc?.id, playbackStateForRpc, discordRpcEnabled])
 
+  // Discord Rich Presence — re-send fresh state when Discord reconnects
+  useEffect(() => {
+    window.discordAPI.onReconnected(() => {
+      if (!discordRpcEnabled) return
+      const s = useAppStore.getState()
+      window.discordAPI.update(
+        s.currentTrack
+          ? {
+              title: s.currentTrack.title,
+              artist: s.currentTrack.artist,
+              progressMs: s.progressMs,
+              durationMs: s.currentTrack.durationMs,
+              youtubeId: s.currentTrack.youtubeId,
+            }
+          : null,
+        s.playbackState === 'playing'
+      )
+    })
+    return () => window.discordAPI.removeReconnectedListener()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [discordRpcEnabled])
+
   // Register/unregister global shortcut when key or enabled state changes
   useEffect(() => {
     if (voiceSearchEnabled) {
@@ -251,18 +275,18 @@ export default function AppLayout() {
               <svg className="animate-spin shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
               </svg>
-              Descargando actualización...
+              {t.downloadingUpdate}
             </div>
           </div>
         )}
         {updateState === 'ready' && (
           <div className="flex items-center justify-between gap-3 border-t border-zinc-700 bg-zinc-900 px-4 py-2 text-xs">
-            <span className="text-zinc-300">Nueva versión lista para instalar</span>
+            <span className="text-zinc-300">{t.newVersionReady}</span>
             <button
               onClick={() => window.updaterAPI.install()}
               className="rounded-full bg-white px-3 py-1 text-xs font-medium text-black hover:bg-zinc-200 transition-colors"
             >
-              Instalar y reiniciar
+              {t.installAndRestart}
             </button>
           </div>
         )}

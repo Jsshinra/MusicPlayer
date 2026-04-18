@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { ActiveView } from "./AppLayout";
 import { useAppStore } from "../../app/store/useAppStore";
 import { localPathToFileUri } from "../../shared/utils/local-file-uri";
+import { useTranslation } from "../../shared/i18n/useTranslation";
 
 function IconLibrary() {
   return (
@@ -114,6 +115,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylistSelect, onCreatePlaylist }: SidebarProps) {
+  const t = useTranslation();
   const recentCount = useAppStore((s) => s.recentTracks.length);
   const libraryCount = useAppStore((s) => s.libraryTracks.length);
   const playlists = useAppStore((s) => s.playlists);
@@ -144,38 +146,38 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
       <nav className="flex-1 overflow-y-auto px-3 pt-5 pb-4">
         {/* Browse section */}
         <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
-          Browse
+          {t.browse}
         </p>
         <div className="space-y-0.5">
           <NavItem
             icon={<IconLibrary />}
-            label="Library"
+            label={t.library}
             badge={libraryCount > 0 ? libraryCount : undefined}
             active={activeView === "library"}
             onClick={() => onViewChange("library")}
           />
           <NavItem
             icon={<IconQueue />}
-            label="Queue"
+            label={t.queue}
             active={activeView === "queue"}
             onClick={() => onViewChange("queue")}
           />
           <NavItem
             icon={<IconClock />}
-            label="Recently played"
+            label={t.recentlyPlayed}
             badge={recentCount > 0 ? recentCount : undefined}
             active={activeView === "recents"}
             onClick={() => onViewChange("recents")}
           />
           <NavItem
             icon={<IconDownload />}
-            label="YouTube Downloader"
+            label={t.youtubeDownloader}
             active={activeView === "download"}
             onClick={() => onViewChange("download")}
           />
           <NavItem
             icon={<IconSpotify />}
-            label="Spotify Downloader"
+            label={t.spotifyDownloader}
             active={activeView === "spotify-download"}
             onClick={() => onViewChange("spotify-download")}
           />
@@ -185,7 +187,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
         <div className="mt-5">
           <div className="flex items-center justify-between px-3 mb-2">
             <p className="text-[10px] font-medium uppercase tracking-widest text-zinc-700">
-              Playlists
+              {t.playlists}
             </p>
             <button
               onClick={onCreatePlaylist}
@@ -199,7 +201,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
           </div>
 
           {playlists.length === 0 ? (
-            <p className="px-3 text-[11px] text-zinc-700 italic">No playlists yet</p>
+            <p className="px-3 text-[11px] text-zinc-700 italic">{t.noPlaylistsYet}</p>
           ) : (
             <div className="space-y-0.5">
               {playlists.map((pl) => {
@@ -260,7 +262,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
               <path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52l-.094-.319zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 2.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 0 0 1.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 0 0-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 0 0 1.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 0 0 3.06 4.474l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 0 0 2.692-1.115l.094-.319z" />
             </svg>
           </span>
-          <span className="font-medium tracking-tight flex-1">Settings</span>
+          <span className="font-medium tracking-tight flex-1">{t.settings}</span>
           {activeView === "settings" && (
             <span className="ml-auto h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
           )}

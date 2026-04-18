@@ -3,6 +3,8 @@ import { useAppStore } from "../../../app/store/useAppStore";
 import { useLocalLibrary } from "../hooks/useLocalLibrary";
 import type { Track } from "../../../shared/types/music";
 import { formatMsToClock } from "../../../shared/utils/format-time";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { AddToPlaylistButton } from "../../../shared/components/AddToPlaylistButton";
 
 /* ── Icons ─────────────────────────────────────────────────── */
 
@@ -51,8 +53,8 @@ function IconSearch() {
 
 /** Extracts the primary artist (first one) from strings like
  *  "A feat. B", "A, B & C", "A x B", "A ft B", etc. */
-function primaryArtist(raw: string | undefined): string {
-  if (!raw?.trim()) return "Unknown Artist";
+function primaryArtist(raw: string | undefined, unknownLabel = "Unknown Artist"): string {
+  if (!raw?.trim()) return unknownLabel;
   // Split on common collaboration separators
   const first = raw.split(/\s*(?:feat\.?|ft\.?|vs\.?|&|,|;|\bx\b)\s*/i)[0];
   return first.trim() || "Unknown Artist";
@@ -85,6 +87,7 @@ interface ArtistCardProps {
 }
 
 function ArtistCard({ name, trackCount, artwork, onClick }: ArtistCardProps) {
+  const t = useTranslation();
   return (
     <button
       type="button"
@@ -109,7 +112,7 @@ function ArtistCard({ name, trackCount, artwork, onClick }: ArtistCardProps) {
           {name}
         </p>
         <p className="text-xs text-zinc-600 mt-0.5">
-          {trackCount} {trackCount === 1 ? "song" : "songs"}
+          {t.songCount(trackCount)}
         </p>
       </div>
     </button>
@@ -124,9 +127,11 @@ interface TrackRowProps {
   isCurrentTrack: boolean;
   playbackState: string;
   compact: boolean;
+  unknownArtist: string;
   onPlay: (track: Track) => void;
   onRemove: (track: Track) => void;
   onAddToQueue: (track: Track) => void;
+  onToast?: (msg: string) => void;
 }
 
 function TrackRow({
@@ -135,9 +140,11 @@ function TrackRow({
   isCurrentTrack,
   playbackState,
   compact,
+  unknownArtist,
   onPlay,
   onRemove,
   onAddToQueue,
+  onToast,
 }: TrackRowProps) {
   const isPlaying = isCurrentTrack && playbackState === "playing";
 
@@ -191,7 +198,7 @@ function TrackRow({
             {track.title}
           </span>
           <span className="block truncate text-xs text-zinc-500 leading-tight mt-0.5">
-            {track.artist ?? "Unknown artist"}
+            {track.artist ?? unknownArtist}
           </span>
         </button>
 
@@ -204,6 +211,7 @@ function TrackRow({
 
         {/* Action buttons — visible only on hover */}
         <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-100">
+          <AddToPlaylistButton trackId={track.id} onToast={onToast} />
           <button
             type="button"
             aria-label={`Add ${track.title} to queue`}
@@ -229,6 +237,7 @@ function TrackRow({
 /* ── Empty state ───────────────────────────────────────────── */
 
 function EmptyState({ onAdd }: { onAdd: () => void }) {
+  const t = useTranslation();
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-16 text-center">
       <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-600">
@@ -236,15 +245,15 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
           <path d="M9 3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h5v-1H3V3h5v1h1V3zM13 8l-4-4v3H6v2h3v3l4-4z" />
         </svg>
       </div>
-      <p className="text-sm text-zinc-500">No songs imported yet</p>
+      <p className="text-sm text-zinc-500">{t.noSongsYet}</p>
       <button
         type="button"
         onClick={onAdd}
         className="mt-4 text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors"
       >
-        Add your first song
+        {t.addFirstSong}
       </button>
-      <p className="mt-2 text-xs text-zinc-700">or drag &amp; drop files here</p>
+      <p className="mt-2 text-xs text-zinc-700">{t.dragDropHint}</p>
     </div>
   );
 }
@@ -252,10 +261,11 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
 /* ── No results ─────────────────────────────────────────────── */
 
 function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
+  const t = useTranslation();
   return (
     <div className="flex flex-col items-center justify-center py-14 text-center">
       <p className="text-sm text-zinc-500">
-        No results for{" "}
+        {t.noResultsFor}{" "}
         <span className="font-medium text-zinc-300">&ldquo;{query}&rdquo;</span>
       </p>
       <button
@@ -263,7 +273,7 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
         onClick={onClear}
         className="mt-3 text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors"
       >
-        Clear search
+        {t.clearSearch}
       </button>
     </div>
   );
@@ -274,6 +284,7 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
 type LibraryTab = "songs" | "artists";
 
 export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => void }) {
+  const t = useTranslation();
   const currentTrack = useAppStore((s) => s.currentTrack);
   const playbackState = useAppStore((s) => s.playbackState);
   const uiDensity = useAppStore((s) => s.uiDensity);
@@ -328,7 +339,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
   const artistGroups = useMemo(() => {
     const map = new Map<string, Track[]>();
     for (const track of tracks) {
-      const key = primaryArtist(track.artist);
+      const key = primaryArtist(track.artist, t.unknownArtist);
       const existing = map.get(key);
       if (existing) {
         existing.push(track);
@@ -348,9 +359,10 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
   const artistTracks = useMemo(() => {
     if (!selectedArtist) return [];
     return tracks.filter(
-      (t) => primaryArtist(t.artist) === selectedArtist
+      (track) => primaryArtist(track.artist, t.unknownArtist) === selectedArtist
     );
-  }, [tracks, selectedArtist]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tracks, selectedArtist, t.unknownArtist]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -382,7 +394,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
     >
       {isDragging && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-xl border-2 border-dashed border-zinc-500 bg-zinc-900/80 backdrop-blur-sm">
-          <p className="text-sm font-medium text-zinc-300">Drop audio files here</p>
+          <p className="text-sm font-medium text-zinc-300">{t.dropAudioHere}</p>
         </div>
       )}
 
@@ -398,7 +410,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                 aria-label="Back to artists"
               >
                 <IconChevronLeft />
-                <span className="text-xs">Artists</span>
+                <span className="text-xs">{t.backToArtists}</span>
               </button>
               <span className="text-zinc-700">/</span>
               <h2 className="text-base font-semibold tracking-tight text-white truncate max-w-[200px]">
@@ -407,17 +419,17 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
             </div>
           ) : (
             <h2 className="text-base font-semibold tracking-tight text-white">
-              Library
+              {t.library}
             </h2>
           )}
           <p className="mt-0.5 text-xs text-zinc-600">
             {tracks.length === 0
-              ? "No tracks imported"
+              ? t.noTracksImported
               : activeTab === "artists" && selectedArtist
-              ? `${artistTracks.length} track${artistTracks.length === 1 ? "" : "s"}`
+              ? t.trackCount(artistTracks.length)
               : activeTab === "artists"
-              ? `${artistGroups.length} artist${artistGroups.length === 1 ? "" : "s"}`
-              : `${tracks.length} track${tracks.length === 1 ? "" : "s"}`}
+              ? t.artistCount(artistGroups.length)
+              : t.trackCount(tracks.length)}
           </p>
         </div>
 
@@ -435,7 +447,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                     : "text-zinc-500 hover:text-zinc-300",
                 ].join(" ")}
               >
-                Songs
+                {t.songs}
               </button>
               <button
                 type="button"
@@ -447,7 +459,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                     : "text-zinc-500 hover:text-zinc-300",
                 ].join(" ")}
               >
-                Artists
+                {t.artists}
               </button>
             </div>
           )}
@@ -458,7 +470,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
             className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white"
           >
             <IconAdd />
-            Add songs
+            {t.addSongs}
           </button>
         </div>
       </div>
@@ -490,7 +502,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
           <div className="mb-1 flex items-center gap-3 px-3">
             <span className="w-6" />
             <span className="flex-1 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
-              Title
+              {t.titleColumn}
             </span>
           </div>
           <ul className="space-y-px">
@@ -502,9 +514,11 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                 isCurrentTrack={currentTrack?.id === track.id}
                 playbackState={playbackState}
                 compact={uiDensity === "compact"}
-                onPlay={(t) => void playTrackFromLibrary(t)}
-                onRemove={(t) => { void removeTrackFromLibrary(t); showToast(`"${t.title}" removed from library`); }}
-                onAddToQueue={(t) => { appendToQueue(t); showToast(`"${t.title}" added to queue`); }}
+                unknownArtist={t.unknownArtist}
+                onPlay={(tr) => void playTrackFromLibrary(tr)}
+                onRemove={(tr) => { void removeTrackFromLibrary(tr); showToast(t.removedFromLibrary(tr.title)); }}
+                onAddToQueue={(tr) => { appendToQueue(tr); showToast(t.addedToQueue(tr.title)); }}
+                onToast={showToast}
               />
             ))}
           </ul>
@@ -524,7 +538,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.currentTarget.value)}
-                placeholder="Search by title or artist…"
+                placeholder={t.searchPlaceholder}
                 aria-label="Search library"
                 className="flex-1 bg-transparent text-sm text-white placeholder:text-zinc-600 outline-none"
               />
@@ -548,7 +562,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
             <div className="mb-1 flex items-center gap-3 px-3">
               <span className="w-6" />
               <span className="flex-1 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
-                Title
+                {t.titleColumn}
               </span>
             </div>
           )}
@@ -568,9 +582,11 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                   isCurrentTrack={currentTrack?.id === track.id}
                   playbackState={playbackState}
                   compact={uiDensity === "compact"}
-                  onPlay={(t) => void playTrackFromLibrary(t)}
-                  onRemove={(t) => { void removeTrackFromLibrary(t); showToast(`"${t.title}" removed from library`); }}
-                  onAddToQueue={(t) => { appendToQueue(t); showToast(`"${t.title}" added to queue`); }}
+                  unknownArtist={t.unknownArtist}
+                  onPlay={(tr) => void playTrackFromLibrary(tr)}
+                  onRemove={(tr) => { void removeTrackFromLibrary(tr); showToast(t.removedFromLibrary(tr.title)); }}
+                  onAddToQueue={(tr) => { appendToQueue(tr); showToast(t.addedToQueue(tr.title)); }}
+                  onToast={showToast}
                 />
               ))}
             </ul>

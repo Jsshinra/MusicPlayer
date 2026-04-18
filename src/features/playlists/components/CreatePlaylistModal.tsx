@@ -1,12 +1,14 @@
 import { useState, useMemo } from "react";
 import { useAppStore } from "../../../app/store/useAppStore";
 import { localPathToFileUri } from "../../../shared/utils/local-file-uri";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 interface Props {
   onClose: () => void;
 }
 
 export function CreatePlaylistModal({ onClose }: Props) {
+  const t = useTranslation();
   const libraryTracks = useAppStore((s) => s.libraryTracks);
   const createPlaylist = useAppStore((s) => s.createPlaylist);
 
@@ -59,7 +61,7 @@ export function CreatePlaylistModal({ onClose }: Props) {
 
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 shrink-0">
-          <h2 className="text-base font-semibold text-white tracking-tight">New playlist</h2>
+          <h2 className="text-base font-semibold text-white tracking-tight">{t.newPlaylist}</h2>
           <button
             onClick={onClose}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-500 hover:text-white hover:bg-zinc-800 transition-colors"
@@ -95,7 +97,7 @@ export function CreatePlaylistModal({ onClose }: Props) {
             )}
             <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center">
               <span className="text-[10px] font-medium text-white opacity-0 group-hover:opacity-100 transition-opacity">
-                {pickingCover ? "..." : "Change"}
+                {pickingCover ? "..." : t.change}
               </span>
             </div>
           </button>
@@ -103,7 +105,7 @@ export function CreatePlaylistModal({ onClose }: Props) {
           {/* Name input */}
           <div className="flex-1 flex flex-col justify-center">
             <label className="text-[10px] font-medium uppercase tracking-widest text-zinc-600 mb-2">
-              Name
+              {t.nameLabel}
             </label>
             <input
               autoFocus
@@ -111,7 +113,7 @@ export function CreatePlaylistModal({ onClose }: Props) {
               value={name}
               onChange={(e) => setName(e.currentTarget.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); }}
-              placeholder="My playlist"
+              placeholder={t.myPlaylistPlaceholder}
               className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-zinc-500 transition-colors"
             />
           </div>
@@ -124,17 +126,17 @@ export function CreatePlaylistModal({ onClose }: Props) {
         <div className="flex flex-col flex-1 min-h-0 px-6 py-4">
           <div className="flex items-center justify-between mb-3 shrink-0">
             <p className="text-[10px] font-medium uppercase tracking-widest text-zinc-600">
-              Add songs
+              {t.addSongsLabel}
             </p>
             {selectedIds.size > 0 && (
               <span className="text-[11px] text-zinc-500">
-                {selectedIds.size} selected
+                {t.selectedCount(selectedIds.size)}
               </span>
             )}
           </div>
 
           {libraryTracks.length === 0 ? (
-            <p className="text-sm text-zinc-600 py-4 text-center">No songs in library yet</p>
+            <p className="text-sm text-zinc-600 py-4 text-center">{t.noSongsInLibraryYet}</p>
           ) : (
             <>
               {/* Search */}
@@ -146,7 +148,7 @@ export function CreatePlaylistModal({ onClose }: Props) {
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.currentTarget.value)}
-                  placeholder="Search songs..."
+                  placeholder={t.searchSongs}
                   className="flex-1 bg-transparent text-sm text-white placeholder:text-zinc-600 outline-none"
                 />
               </div>
@@ -218,14 +220,14 @@ export function CreatePlaylistModal({ onClose }: Props) {
             onClick={onClose}
             className="px-4 py-2 text-sm font-medium text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors"
           >
-            Cancel
+            {t.cancel}
           </button>
           <button
             onClick={handleCreate}
             disabled={!name.trim()}
             className="px-4 py-2 text-sm font-medium text-black bg-white rounded-lg hover:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
-            Create
+            {t.create}
           </button>
         </div>
       </div>

@@ -1,6 +1,8 @@
 import { useAppStore } from "../../../app/store/useAppStore";
 import { playerOrchestrator } from "../../../core/player/player-orchestrator";
 import type { Track } from "../../../shared/types/music";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { AddToPlaylistButton } from "../../../shared/components/AddToPlaylistButton";
 
 function IconPlay() {
   return (
@@ -34,20 +36,18 @@ interface RecentRowProps {
   index: number;
   isCurrentTrack: boolean;
   playbackState: string;
+  unknownArtist: string;
   onPlay: (track: Track) => void;
 }
 
-function RecentRow({ track, index, isCurrentTrack, playbackState, onPlay }: RecentRowProps) {
+function RecentRow({ track, index, isCurrentTrack, playbackState, unknownArtist, onPlay }: RecentRowProps) {
   const isPlaying = isCurrentTrack && playbackState === "playing";
 
   return (
-    <li className="group">
-      <button
-        type="button"
-        onClick={() => onPlay(track)}
-        aria-label={`Play ${track.title}`}
+    <li className="group relative">
+      <div
         className={[
-          "w-full flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-100 text-left",
+          "flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-100",
           isCurrentTrack ? "bg-zinc-800/70" : "hover:bg-zinc-800/40",
         ].join(" ")}
       >
@@ -69,8 +69,13 @@ function RecentRow({ track, index, isCurrentTrack, playbackState, onPlay }: Rece
           )}
         </div>
 
-        {/* Info */}
-        <div className="min-w-0 flex-1">
+        {/* Info — click to play */}
+        <button
+          type="button"
+          onClick={() => onPlay(track)}
+          aria-label={`Play ${track.title}`}
+          className="min-w-0 flex-1 text-left"
+        >
           <span
             className={[
               "block truncate text-sm font-medium leading-tight",
@@ -80,15 +85,21 @@ function RecentRow({ track, index, isCurrentTrack, playbackState, onPlay }: Rece
             {track.title}
           </span>
           <span className="block truncate text-xs text-zinc-500 leading-tight mt-0.5">
-            {track.artist ?? "Unknown artist"}
+            {track.artist ?? unknownArtist}
           </span>
+        </button>
+
+        {/* Playlist button */}
+        <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-100">
+          <AddToPlaylistButton trackId={track.id} />
         </div>
-      </button>
+      </div>
     </li>
   );
 }
 
 export function RecentTracksSection() {
+  const t = useTranslation();
   const recentTracks = useAppStore((s) => s.recentTracks);
   const currentTrack = useAppStore((s) => s.currentTrack);
   const playbackState = useAppStore((s) => s.playbackState);
@@ -107,11 +118,11 @@ export function RecentTracksSection() {
           <span className="text-zinc-600">
             <IconClock />
           </span>
-          <h2 className="text-base font-semibold tracking-tight text-white">Recently played</h2>
+          <h2 className="text-base font-semibold tracking-tight text-white">{t.recentlyPlayedTitle}</h2>
         </div>
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-12 text-center">
-          <p className="text-sm text-zinc-500">Nothing played yet</p>
-          <p className="mt-1 text-xs text-zinc-700">Songs you play will appear here</p>
+          <p className="text-sm text-zinc-500">{t.nothingPlayedYet}</p>
+          <p className="mt-1 text-xs text-zinc-700">{t.songsWillAppearHere}</p>
         </div>
       </section>
     );
@@ -126,9 +137,9 @@ export function RecentTracksSection() {
             <IconClock />
           </span>
           <div>
-            <h2 className="text-base font-semibold tracking-tight text-white">Recently played</h2>
+            <h2 className="text-base font-semibold tracking-tight text-white">{t.recentlyPlayedTitle}</h2>
             <p className="mt-0.5 text-xs text-zinc-600">
-              {recentTracks.length} track{recentTracks.length === 1 ? "" : "s"}
+              {t.trackCount(recentTracks.length)}
             </p>
           </div>
         </div>
@@ -137,7 +148,7 @@ export function RecentTracksSection() {
           onClick={clearRecentTracks}
           className="text-xs text-zinc-700 hover:text-zinc-400 transition-colors"
         >
-          Clear
+          {t.clear}
         </button>
       </div>
 
@@ -150,7 +161,8 @@ export function RecentTracksSection() {
             index={index}
             isCurrentTrack={currentTrack?.id === track.id}
             playbackState={playbackState}
-            onPlay={(t) => void handlePlay(t)}
+            unknownArtist={t.unknownArtist}
+            onPlay={(tr) => void handlePlay(tr)}
           />
         ))}
       </ul>

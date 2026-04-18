@@ -33,6 +33,13 @@ let enabled = true
 let lastTrack: DiscordTrack | null = null
 let lastPlaying = false
 
+// Called when the connection is established (used to request a fresh state from renderer)
+let onReconnectCallback: (() => void) | null = null
+
+export function setOnReconnect(cb: () => void): void {
+  onReconnectCallback = cb
+}
+
 // ── Connection ────────────────────────────────────────────────────────────────
 
 async function connect(): Promise<void> {
@@ -54,8 +61,10 @@ async function connect(): Promise<void> {
     isConnecting = false
     console.log('[discord] connected')
 
-    // Re-apply whatever was playing before the reconnect
-    if (lastTrack) {
+    // Ask the renderer for fresh state (correct progressMs) instead of using stale lastTrack
+    if (onReconnectCallback) {
+      onReconnectCallback()
+    } else if (lastTrack) {
       await applyActivity(lastTrack, lastPlaying)
     }
   } catch (err) {
@@ -104,7 +113,10 @@ async function applyActivity(track: DiscordTrack, playing: boolean): Promise<voi
     })
     console.log('[discord] activity set:', track.title, playing ? '▶' : '⏸')
   } catch (err) {
-    console.warn('[discord] setActivity failed:', err)
+    console.warn('[discord] setActivity failed, assuming dead connection:', err)
+    // Connection dropped silently — clean up and reconnect
+    rpc = null
+    scheduleReconnect()
   }
 }
 
@@ -154,12 +166,13 @@ export function setDiscordEnabled(value: boolean): void {
   }
 }
 
-export function destroyDiscord(): void {
+export async function destroyDiscord(): Promise<void> {
   if (reconnectTimer) {
     clearTimeout(reconnectTimer)
     reconnectTimer = null
   }
   if (rpc) {
+    try { await rpc.clearActivity() } catch { /* ignore */ }
     rpc.destroy().catch(() => { })
     rpc = null
   }

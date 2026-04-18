@@ -40,6 +40,8 @@ interface Window {
   discordAPI: {
     update(track: { title: string; artist?: string; progressMs: number; durationMs: number; youtubeId?: string } | null, playing: boolean): void
     setEnabled(value: boolean): void
+    onReconnected(cb: () => void): void
+    removeReconnectedListener(): void
   }
   spotifyAPI: {
     scrapePlaylist(url: string): Promise<SpotifyPlaylist>

@@ -1,9 +1,12 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useAppStore } from "../../../app/store/useAppStore";
 import { localPathToFileUri } from "../../../shared/utils/local-file-uri";
 import { playerOrchestrator } from "../../../core/player/player-orchestrator";
 import { formatMsToClock } from "../../../shared/utils/format-time";
 import type { Track } from "../../../shared/types/music";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { EditPlaylistModal } from "./EditPlaylistModal";
+import { AddToPlaylistButton } from "../../../shared/components/AddToPlaylistButton";
 
 interface Props {
   playlistId: string;
@@ -11,6 +14,8 @@ interface Props {
 }
 
 export function PlaylistDetailView({ playlistId, onBack }: Props) {
+  const t = useTranslation();
+  const [isEditOpen, setIsEditOpen] = useState(false);
   const playlists = useAppStore((s) => s.playlists);
   const libraryTracks = useAppStore((s) => s.libraryTracks);
   const updatePlaylist = useAppStore((s) => s.updatePlaylist);
@@ -52,7 +57,7 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
   if (!playlist) {
     return (
       <div className="flex items-center justify-center h-40 text-zinc-600 text-sm">
-        Playlist not found
+        {t.playlistNotFound}
       </div>
     );
   }
@@ -67,7 +72,7 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
         <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
           <path fillRule="evenodd" d="M15 8a.5.5 0 0 0-.5-.5H2.707l3.147-3.146a.5.5 0 1 0-.708-.708l-4 4a.5.5 0 0 0 0 .708l4 4a.5.5 0 0 0 .708-.708L2.707 8.5H14.5A.5.5 0 0 0 15 8z" />
         </svg>
-        Playlists
+        {t.playlists}
       </button>
 
       {/* Header */}
@@ -94,7 +99,7 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
           )}
           <div className="absolute inset-0 bg-black/0 group-hover:bg-black/50 transition-colors flex items-center justify-center">
             <span className="text-[10px] font-medium text-white opacity-0 group-hover:opacity-100 transition-opacity">
-              Change
+              {t.change}
             </span>
           </div>
         </button>
@@ -102,13 +107,13 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
         {/* Info + actions */}
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-medium uppercase tracking-widest text-zinc-600 mb-1">
-            Playlist
+            {t.playlist}
           </p>
           <h2 className="text-2xl font-bold text-white tracking-tight truncate mb-1">
             {playlist.name}
           </h2>
           <p className="text-xs text-zinc-500 mb-4">
-            {tracks.length} {tracks.length === 1 ? "song" : "songs"}
+            {t.songCount(tracks.length)}
           </p>
 
           <div className="flex items-center gap-2">
@@ -120,14 +125,24 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
               <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
                 <path d="M3 2.5l11 5.5-11 5.5V2.5z" />
               </svg>
-              Play all
+              {t.playAll}
+            </button>
+
+            <button
+              onClick={() => setIsEditOpen(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-500 hover:text-white hover:border-zinc-600 transition-colors"
+            >
+              <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M8 1.5a.5.5 0 0 1 .5.5v5.5H14a.5.5 0 0 1 0 1H8.5V14a.5.5 0 0 1-1 0V8.5H2a.5.5 0 0 1 0-1h5.5V2a.5.5 0 0 1 .5-.5z"/>
+              </svg>
+              {t.addSongsLabel}
             </button>
 
             <button
               onClick={handleDelete}
               className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-3 py-2 text-xs font-medium text-zinc-500 hover:text-white hover:border-zinc-600 transition-colors"
             >
-              Delete playlist
+              {t.deletePlaylist}
             </button>
           </div>
         </div>
@@ -136,14 +151,14 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
       {/* Track list */}
       {tracks.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-14 text-center">
-          <p className="text-sm text-zinc-600">No songs in this playlist</p>
+          <p className="text-sm text-zinc-600">{t.noSongsInPlaylist}</p>
         </div>
       ) : (
         <>
           {/* Column header */}
           <div className="mb-1 flex items-center gap-3 px-3">
             <span className="w-6" />
-            <span className="flex-1 text-[10px] font-medium uppercase tracking-widest text-zinc-700">Title</span>
+            <span className="flex-1 text-[10px] font-medium uppercase tracking-widest text-zinc-700">{t.titleColumn}</span>
           </div>
 
           <ul className="space-y-px">
@@ -207,6 +222,7 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
 
                     {/* Actions */}
                     <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <AddToPlaylistButton trackId={track.id} />
                       <button
                         type="button"
                         aria-label="Add to queue"
@@ -234,6 +250,12 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
             })}
           </ul>
         </>
+      )}
+      {isEditOpen && (
+        <EditPlaylistModal
+          playlistId={playlistId}
+          onClose={() => setIsEditOpen(false)}
+        />
       )}
     </section>
   );

@@ -1,5 +1,6 @@
 import type { VoiceSearchState } from '../../features/voice/hooks/useVoiceSearch'
 import type { VoiceCommand } from '../../features/voice/utils/interpret-command'
+import { useTranslation } from '../i18n/useTranslation'
 
 interface Props {
   state: VoiceSearchState
@@ -20,6 +21,7 @@ function commandLabel(cmd: VoiceCommand): string {
 }
 
 export function VoiceSearchOverlay({ state, onDismiss }: Props) {
+  const t = useTranslation()
   const { status, transcript, command, errorMessage, secondsLeft, loadingProgress, loadingFile } = state
 
   if (status === 'idle') return null
@@ -97,7 +99,7 @@ export function VoiceSearchOverlay({ state, onDismiss }: Props) {
         <div className="text-center w-full">
           {isLoading && (
             <>
-              <p className="text-sm font-semibold text-white mb-1">Loading voice model…</p>
+              <p className="text-sm font-semibold text-white mb-1">{t.loadingVoiceModel}</p>
               {loadingFile && (
                 <p className="text-[11px] text-zinc-600 mb-2 truncate max-w-full">
                   {loadingFile.split('/').pop()}
@@ -112,24 +114,24 @@ export function VoiceSearchOverlay({ state, onDismiss }: Props) {
               <p className="text-[10px] text-zinc-600">
                 {loadingProgress > 0
                   ? `${loadingProgress.toFixed(0)}%`
-                  : 'First-time setup — ~74 MB download'}
+                  : t.firstTimeSetup}
               </p>
             </>
           )}
           {isListening && (
             <>
-              <p className="text-sm font-semibold text-white mb-1">Listening…</p>
-              <p className="text-xs text-zinc-500">{secondsLeft}s remaining</p>
+              <p className="text-sm font-semibold text-white mb-1">{t.listening}</p>
+              <p className="text-xs text-zinc-500">{t.secondsRemaining(secondsLeft)}</p>
             </>
           )}
           {status === 'processing' && (
-            <p className="text-sm font-semibold text-zinc-300">Transcribing…</p>
+            <p className="text-sm font-semibold text-zinc-300">{t.transcribing}</p>
           )}
           {isSuccess && command && (
             <p className="text-sm font-semibold text-green-400">{commandLabel(command)}</p>
           )}
           {isNoMatch && (
-            <p className="text-sm font-semibold text-zinc-400">No command matched</p>
+            <p className="text-sm font-semibold text-zinc-400">{t.noCommandMatched}</p>
           )}
           {isError && (
             <p className="text-sm font-semibold text-red-400">{errorMessage}</p>
@@ -154,7 +156,7 @@ export function VoiceSearchOverlay({ state, onDismiss }: Props) {
         )}
 
         {isDone && (
-          <p className="text-[10px] text-zinc-700">Click anywhere to close</p>
+          <p className="text-[10px] text-zinc-700">{t.clickToClose}</p>
         )}
       </div>
     </div>

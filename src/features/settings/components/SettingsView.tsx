@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from '../../../app/store/useAppStore'
+import { useTranslation } from '../../../shared/i18n/useTranslation'
+import type { Language } from '../../../shared/i18n/translations'
 
 const ACCENT_PRESETS = [
   { label: 'Blanco',  value: '#ffffff' },
@@ -50,7 +52,6 @@ function useMicDevices() {
           label: d.label || `Microphone ${i + 1}`,
         }))
       setDevices(mics)
-      // If labels are all generic, browser hasn't granted permission yet
       const hasLabels = all.some((d) => d.kind === 'audioinput' && d.label)
       setPermissionNeeded(!hasLabels)
     } catch {
@@ -78,6 +79,8 @@ interface SettingsViewProps {
 }
 
 export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
+  const t = useTranslation()
+
   const voiceSearchEnabled  = useAppStore((s) => s.voiceSearchEnabled)
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey)
   const voiceSearchLang     = useAppStore((s) => s.voiceSearchLang)
@@ -87,6 +90,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const uiDensity           = useAppStore((s) => s.uiDensity)
   const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
   const crossfadeDuration   = useAppStore((s) => s.crossfadeDuration)
+  const appLanguage         = useAppStore((s) => s.appLanguage)
 
   const setVoiceSearchEnabled = useAppStore((s) => s.setVoiceSearchEnabled)
   const setVoiceSearchKey     = useAppStore((s) => s.setVoiceSearchKey)
@@ -97,6 +101,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const setUiDensity          = useAppStore((s) => s.setUiDensity)
   const setDiscordRpcEnabled  = useAppStore((s) => s.setDiscordRpcEnabled)
   const setCrossfadeDuration  = useAppStore((s) => s.setCrossfadeDuration)
+  const setAppLanguage        = useAppStore((s) => s.setAppLanguage)
 
   const [capturing, setCapturing] = useState(false)
   const [personOpen, setPersonOpen] = useState(false)
@@ -115,18 +120,42 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   }
 
   return (
-    <section className="max-w-xl">
-      <h2 className="text-xl font-bold text-white tracking-tight mb-7">Settings</h2>
+    <section className="max-w-xl mx-auto">
+      <h2 className="text-xl font-bold text-white tracking-tight mb-7">{t.settingsTitle}</h2>
+
+      {/* Language card */}
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden mb-5">
+        <div className="flex items-center justify-between px-5 py-4">
+          <div>
+            <p className="text-sm font-semibold text-white">{t.appLanguageLabel}</p>
+            <p className="text-xs text-zinc-500 mt-0.5">{t.appLanguageDescription}</p>
+          </div>
+          <div className="flex rounded-lg border border-zinc-700 overflow-hidden">
+            {(['es', 'en'] as Language[]).map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => setAppLanguage(lang)}
+                className={[
+                  "px-3 py-1.5 text-xs font-medium transition-colors",
+                  appLanguage === lang
+                    ? "bg-zinc-700 text-white"
+                    : "text-zinc-500 hover:text-zinc-300",
+                ].join(" ")}
+              >
+                {lang === 'es' ? 'Español' : 'English'}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
 
       {/* Voice search card */}
       <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
-        {/* Section header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-800/60">
           <div>
-            <p className="text-sm font-semibold text-white">Voice search</p>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Press a key to start listening. Say a song or command.
-            </p>
+            <p className="text-sm font-semibold text-white">{t.voiceSearch}</p>
+            <p className="text-xs text-zinc-500 mt-0.5">{t.voiceSearchDescription}</p>
           </div>
           <button
             role="switch"
@@ -152,8 +181,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
             {/* Trigger key */}
             <div className="flex items-center justify-between px-5 py-4">
               <div>
-                <p className="text-sm text-zinc-200">Trigger key</p>
-                <p className="text-xs text-zinc-600 mt-0.5">Key that activates voice search</p>
+                <p className="text-sm text-zinc-200">{t.triggerKey}</p>
+                <p className="text-xs text-zinc-600 mt-0.5">{t.triggerKeyDescription}</p>
               </div>
               <button
                 onKeyDown={capturing ? handleKeyCapture : undefined}
@@ -173,8 +202,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
             {/* Microphone */}
             <div className="flex items-center justify-between px-5 py-4">
               <div>
-                <p className="text-sm text-zinc-200">Microphone</p>
-                <p className="text-xs text-zinc-600 mt-0.5">Input device for voice recognition</p>
+                <p className="text-sm text-zinc-200">{t.microphone}</p>
+                <p className="text-xs text-zinc-600 mt-0.5">{t.microphoneDescription}</p>
               </div>
               {permissionNeeded ? (
                 <button
@@ -182,7 +211,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
                   onClick={() => void requestPermission()}
                   className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-400 hover:border-zinc-500 hover:text-white transition-colors"
                 >
-                  Allow microphone
+                  {t.allowMicrophone}
                 </button>
               ) : (
                 <select
@@ -190,7 +219,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
                   onChange={(e) => setVoiceMicDeviceId(e.currentTarget.value)}
                   className="max-w-[200px] rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-sm text-zinc-200 outline-none focus:border-zinc-500 transition-colors"
                 >
-                  <option value="">System default</option>
+                  <option value="">{t.systemDefault}</option>
                   {devices.map((d) => (
                     <option key={d.deviceId} value={d.deviceId}>
                       {d.label}
@@ -203,8 +232,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
             {/* Language */}
             <div className="flex items-center justify-between px-5 py-4">
               <div>
-                <p className="text-sm text-zinc-200">Recognition language</p>
-                <p className="text-xs text-zinc-600 mt-0.5">Language used for speech recognition</p>
+                <p className="text-sm text-zinc-200">{t.recognitionLanguage}</p>
+                <p className="text-xs text-zinc-600 mt-0.5">{t.recognitionLanguageDescription}</p>
               </div>
               <select
                 value={voiceSearchLang}
@@ -219,16 +248,14 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
 
             {/* Model info */}
             <div className="px-5 py-4">
-              <p className="text-sm text-zinc-200">Voice model</p>
-              <p className="text-xs text-zinc-600 mt-0.5">
-                Whisper Base · ~74 MB · offline · downloaded on first use
-              </p>
+              <p className="text-sm text-zinc-200">{t.voiceModel}</p>
+              <p className="text-xs text-zinc-600 mt-0.5">{t.voiceModelDescription}</p>
             </div>
 
             {/* Command reference */}
             <div className="px-5 py-4 border-t border-zinc-800/60">
               <p className="text-[10px] font-medium uppercase tracking-widest text-zinc-600 mb-3">
-                Command reference
+                {t.commandReference}
               </p>
               <ul className="space-y-1.5 text-xs text-zinc-500">
                 <li><span className="text-zinc-300 font-medium">Pon / Play [nombre]</span> — reproducir una canción</li>
@@ -250,10 +277,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
       <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4">
           <div>
-            <p className="text-sm font-semibold text-white">Discord Rich Presence</p>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              Muestra la canción que estás escuchando como actividad en Discord
-            </p>
+            <p className="text-sm font-semibold text-white">{t.discordRichPresence}</p>
+            <p className="text-xs text-zinc-500 mt-0.5">{t.discordRichPresenceDescription}</p>
           </div>
           <button
             role="switch"
@@ -278,8 +303,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
       <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4">
           <div>
-            <p className="text-sm font-semibold text-white">Personalización</p>
-            <p className="text-xs text-zinc-500 mt-0.5">Color de acento y densidad de la interfaz</p>
+            <p className="text-sm font-semibold text-white">{t.personalization}</p>
+            <p className="text-xs text-zinc-500 mt-0.5">{t.personalizationDescription}</p>
           </div>
           <button
             type="button"
@@ -304,8 +329,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
           <div className="divide-y divide-zinc-800/60 border-t border-zinc-800/60">
             {/* Accent color */}
             <div className="px-5 py-4">
-              <p className="text-sm text-zinc-200 mb-3">Color de acento</p>
-              <p className="text-xs text-zinc-600 mb-3">Afecta la barra de progreso y los indicadores activos</p>
+              <p className="text-sm text-zinc-200 mb-3">{t.accentColorLabel}</p>
+              <p className="text-xs text-zinc-600 mb-3">{t.accentColorDescription}</p>
               <div className="flex gap-2.5 flex-wrap">
                 {ACCENT_PRESETS.map((preset) => (
                   <button
@@ -327,8 +352,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
 
             {/* Background color */}
             <div className="px-5 py-4">
-              <p className="text-sm text-zinc-200 mb-3">Color de fondo</p>
-              <p className="text-xs text-zinc-600 mb-3">Cambia el color base de la interfaz</p>
+              <p className="text-sm text-zinc-200 mb-3">{t.backgroundColorLabel}</p>
+              <p className="text-xs text-zinc-600 mb-3">{t.backgroundColorDescription}</p>
               <div className="flex gap-2.5 flex-wrap">
                 {BG_PRESETS.map((preset) => (
                   <button
@@ -351,8 +376,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
             {/* Density */}
             <div className="flex items-center justify-between px-5 py-4">
               <div>
-                <p className="text-sm text-zinc-200">Densidad</p>
-                <p className="text-xs text-zinc-600 mt-0.5">Espaciado entre canciones en la biblioteca</p>
+                <p className="text-sm text-zinc-200">{t.density}</p>
+                <p className="text-xs text-zinc-600 mt-0.5">{t.densityDescription}</p>
               </div>
               <div className="flex rounded-lg border border-zinc-700 overflow-hidden">
                 {(['normal', 'compact'] as const).map((d) => (
@@ -367,7 +392,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
                         : "text-zinc-500 hover:text-zinc-300",
                     ].join(" ")}
                   >
-                    {d === 'normal' ? 'Normal' : 'Compacto'}
+                    {d === 'normal' ? t.normalDensity : t.compactDensity}
                   </button>
                 ))}
               </div>
@@ -380,8 +405,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
       <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4">
           <div>
-            <p className="text-sm font-semibold text-white">Crossfade</p>
-            <p className="text-xs text-zinc-500 mt-0.5">Transición suave entre canciones</p>
+            <p className="text-sm font-semibold text-white">{t.crossfade}</p>
+            <p className="text-xs text-zinc-500 mt-0.5">{t.crossfadeDescription}</p>
           </div>
           <div className="flex rounded-lg border border-zinc-700 overflow-hidden">
             {([0, 2, 4, 6, 8, 10] as const).map((v) => (
@@ -406,10 +431,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
       {/* Music library card */}
       <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
         <div className="px-5 py-4 border-b border-zinc-800/60">
-          <p className="text-sm font-semibold text-white">Carpeta de música</p>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Carpeta donde se guardan las canciones importadas y descargadas
-          </p>
+          <p className="text-sm font-semibold text-white">{t.musicFolder}</p>
+          <p className="text-xs text-zinc-500 mt-0.5">{t.musicFolderDescription}</p>
         </div>
         <div className="px-5 py-4 space-y-3">
           <p className="text-xs text-zinc-400 font-mono break-all">{musicDir}</p>
@@ -425,7 +448,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
               }}
               className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-300 hover:border-zinc-500 hover:text-white transition-colors"
             >
-              Cambiar carpeta
+              {t.changeFolder}
             </button>
             <button
               type="button"
@@ -437,7 +460,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
               }}
               className="rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-600 hover:border-zinc-700 hover:text-zinc-400 transition-colors"
             >
-              Restablecer
+              {t.resetFolder}
             </button>
           </div>
         </div>

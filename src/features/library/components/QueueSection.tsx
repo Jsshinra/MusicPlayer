@@ -2,6 +2,8 @@ import { useAppStore } from "../../../app/store/useAppStore";
 import { playerOrchestrator } from "../../../core/player/player-orchestrator";
 import { formatMsToClock } from "../../../shared/utils/format-time";
 import type { Track } from "../../../shared/types/music";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { AddToPlaylistButton } from "../../../shared/components/AddToPlaylistButton";
 
 function IconPlay() {
   return (
@@ -44,6 +46,7 @@ interface QueueRowProps {
   isPlaying: boolean;
   /** When true the row acts as "add to end of queue" instead of "play now" */
   addToEnd?: boolean;
+  unknownArtist: string;
   onPlay: () => void;
   onAddToEnd?: () => void;
   onRemove: () => void;
@@ -55,6 +58,7 @@ function QueueRow({
   isCurrent,
   isPlaying,
   addToEnd = false,
+  unknownArtist,
   onPlay,
   onAddToEnd,
   onRemove,
@@ -103,7 +107,7 @@ function QueueRow({
             {track.title}
           </span>
           <span className="block truncate text-xs text-zinc-500 leading-tight mt-0.5">
-            {track.artist ?? "Unknown artist"}
+            {track.artist ?? unknownArtist}
           </span>
         </button>
 
@@ -114,21 +118,25 @@ function QueueRow({
           </span>
         )}
 
-        {/* Remove */}
-        <button
-          type="button"
-          aria-label={`Remove ${track.title} from queue`}
-          onClick={onRemove}
-          className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 opacity-0 absolute right-2 transition-opacity duration-100 hover:bg-zinc-700 hover:text-white group-hover:opacity-100"
-        >
-          <IconRemove />
-        </button>
+        {/* Actions */}
+        <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-100">
+          <AddToPlaylistButton trackId={track.id} />
+          <button
+            type="button"
+            aria-label={`Remove ${track.title} from queue`}
+            onClick={onRemove}
+            className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:bg-zinc-700 hover:text-white transition-colors"
+          >
+            <IconRemove />
+          </button>
+        </div>
       </div>
     </li>
   );
 }
 
 export function QueueSection() {
+  const t = useTranslation();
   const queue = useAppStore((s) => s.queue);
   const currentQueueIndex = useAppStore((s) => s.currentQueueIndex);
   const currentTrack = useAppStore((s) => s.currentTrack);
@@ -172,12 +180,12 @@ export function QueueSection() {
     return (
       <section>
         <div className="mb-5">
-          <h2 className="text-base font-semibold tracking-tight text-white">Queue</h2>
-          <p className="mt-0.5 text-xs text-zinc-600">No tracks in queue</p>
+          <h2 className="text-base font-semibold tracking-tight text-white">{t.queueTitle}</h2>
+          <p className="mt-0.5 text-xs text-zinc-600">{t.noTracksInQueue}</p>
         </div>
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 py-16 text-center">
-          <p className="text-sm text-zinc-500">Queue is empty</p>
-          <p className="mt-1 text-xs text-zinc-700">Play a song from your library to start</p>
+          <p className="text-sm text-zinc-500">{t.queueEmpty}</p>
+          <p className="mt-1 text-xs text-zinc-700">{t.playFromLibraryHint}</p>
         </div>
       </section>
     );
@@ -186,10 +194,10 @@ export function QueueSection() {
   return (
     <section className="space-y-6">
       <div>
-        <h2 className="text-base font-semibold tracking-tight text-white">Queue</h2>
+        <h2 className="text-base font-semibold tracking-tight text-white">{t.queueTitle}</h2>
         <p className="mt-0.5 text-xs text-zinc-600">
-          {queue.length} track{queue.length === 1 ? "" : "s"}
-          {currentQueueIndex >= 0 && ` · ${currentQueueIndex + 1} of ${queue.length}`}
+          {t.trackCount(queue.length)}
+          {currentQueueIndex >= 0 && ` · ${t.queueCounter(currentQueueIndex + 1, queue.length)}`}
         </p>
       </div>
 
@@ -197,7 +205,7 @@ export function QueueSection() {
       {currentTrack && (
         <div>
           <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
-            Now playing
+            {t.nowPlaying}
           </p>
           <ul>
             <QueueRow
@@ -205,6 +213,7 @@ export function QueueSection() {
               index={currentQueueIndex}
               isCurrent
               isPlaying={isPlaying}
+              unknownArtist={t.unknownArtist}
               onPlay={() => void handlePlay(currentTrack)}
               onRemove={() => void handleRemove(currentTrack, currentQueueIndex)}
             />
@@ -216,7 +225,7 @@ export function QueueSection() {
       {upNext.length > 0 && (
         <div>
           <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
-            Up next
+            {t.upNext}
           </p>
           <ul className="space-y-px">
             {upNext.map((track, i) => (
@@ -226,6 +235,7 @@ export function QueueSection() {
                 index={currentQueueIndex + 1 + i}
                 isCurrent={false}
                 isPlaying={false}
+                unknownArtist={t.unknownArtist}
                 onPlay={() => void handlePlay(track)}
                 onRemove={() => void handleRemove(track, currentQueueIndex + 1 + i)}
               />
@@ -238,7 +248,7 @@ export function QueueSection() {
       {played.length > 0 && (
         <div>
           <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
-            Already played
+            {t.alreadyPlayed}
           </p>
           <ul className="space-y-px">
             {played.map((track, i) => (
@@ -249,6 +259,7 @@ export function QueueSection() {
                 isCurrent={false}
                 isPlaying={false}
                 addToEnd
+                unknownArtist={t.unknownArtist}
                 onPlay={() => void handlePlay(track)}
                 onAddToEnd={() => handleAddToEnd(track)}
                 onRemove={() => void handleRemove(track, i)}
@@ -256,7 +267,7 @@ export function QueueSection() {
             ))}
           </ul>
           <p className="mt-2 px-3 text-[10px] text-zinc-700">
-            Tap a track to add it to the end of the queue
+            {t.tapToAddToEnd}
           </p>
         </div>
       )}
