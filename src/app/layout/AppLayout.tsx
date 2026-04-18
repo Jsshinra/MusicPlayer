@@ -116,6 +116,10 @@ export default function AppLayout() {
   useEffect(() => {
     window.updaterAPI.onUpdateAvailable(() => setUpdateState('downloading'))
     window.updaterAPI.onUpdateDownloaded(() => setUpdateState('ready'))
+    window.updaterAPI.onError((msg) => {
+      setUpdateState('idle')
+      showToast(`Error al actualizar: ${msg}`)
+    })
     return () => window.updaterAPI.removeAllListeners()
   }, [])
 

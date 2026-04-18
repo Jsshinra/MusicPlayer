@@ -62,6 +62,7 @@ interface Window {
   updaterAPI: {
     onUpdateAvailable(cb: () => void): void
     onUpdateDownloaded(cb: () => void): void
+    onError(cb: (msg: string) => void): void
     install(): void
     removeAllListeners(): void
   }

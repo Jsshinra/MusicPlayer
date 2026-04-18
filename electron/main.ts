@@ -363,6 +363,7 @@ function initAutoUpdater() {
 
   autoUpdater.on('error', (err) => {
     console.error('[updater] error:', err.message)
+    win?.webContents.send('updater:error', err.message)
   })
 
   autoUpdater.checkForUpdates().catch(() => {/* sin conexión — ignorar */})

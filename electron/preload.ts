@@ -145,12 +145,16 @@ contextBridge.exposeInMainWorld('updaterAPI', {
   onUpdateDownloaded: (cb: () => void): void => {
     ipcRenderer.on('updater:update-downloaded', cb)
   },
+  onError: (cb: (msg: string) => void): void => {
+    ipcRenderer.on('updater:error', (_e, msg) => cb(msg))
+  },
   install: (): void => {
     ipcRenderer.send('updater:install')
   },
   removeAllListeners: (): void => {
     ipcRenderer.removeAllListeners('updater:update-available')
     ipcRenderer.removeAllListeners('updater:update-downloaded')
+    ipcRenderer.removeAllListeners('updater:error')
   },
 })
 
