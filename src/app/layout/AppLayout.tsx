@@ -57,7 +57,7 @@ export default function AppLayout() {
   const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
 
   const { state: voiceState, start: startVoice, dismiss: dismissVoice } = useVoiceSearch()
-  const { radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading: radioIsDownloading, isResolving: radioIsResolving, startRadio, stopRadio, refreshRadio } = useRadio()
+  const { radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading: radioIsDownloading, isResolving: radioIsResolving, startRadio, playRadioTrack, stopRadio, refreshRadio } = useRadio()
 
   const scanAndImportDir = async () => {
     const allPaths = await window.libraryAPI.scanMusicDir()
@@ -335,6 +335,7 @@ export default function AppLayout() {
               isDownloading={radioIsDownloading}
               isResolving={radioIsResolving}
               onStartRadio={startRadio}
+              onPlayRadioTrack={playRadioTrack}
               onStop={stopRadio}
               onRefresh={refreshRadio}
             />

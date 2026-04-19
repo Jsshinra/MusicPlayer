@@ -263,6 +263,9 @@ export const useAppStore = create<AppState>()(
           uiDensity: state.uiDensity,
           discordRpcEnabled: state.discordRpcEnabled,
           crossfadeDuration: state.crossfadeDuration,
+          radioActive: state.radioActive,
+          radioSeedTrackId: state.radioSeedTrackId,
+          radioSessionTrackIds: state.radioSessionTrackIds,
           appLanguage: state.appLanguage,
         };
       },

@@ -2,7 +2,6 @@ import { useAppStore } from '../../../app/store/useAppStore'
 import { localPathToFileUri } from '../../../shared/utils/local-file-uri'
 import { formatMsToClock } from '../../../shared/utils/format-time'
 import type { Track } from '../../../shared/types/music'
-import { playerOrchestrator } from '../../../core/player/player-orchestrator'
 
 interface Props {
   radioActive: boolean
@@ -11,6 +10,7 @@ interface Props {
   isDownloading: boolean
   isResolving: boolean
   onStartRadio: (track: Track) => Promise<void>
+  onPlayRadioTrack: (track: Track, allTracks: Track[]) => void
   onStop: () => void
   onRefresh: () => void
 }
@@ -113,7 +113,7 @@ function TrackRow({
   )
 }
 
-export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading, isResolving, onStartRadio, onStop, onRefresh }: Props) {
+export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading, isResolving, onStartRadio, onPlayRadioTrack, onStop, onRefresh }: Props) {
   const libraryTracks = useAppStore((s) => s.libraryTracks)
   const currentTrack = useAppStore((s) => s.currentTrack)
 
@@ -123,9 +123,10 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
       .map((id) => libraryTracks.find((t) => t.id === id))
       .filter((t): t is Track => t != null)
 
+    const allTracks = [seedTrack, ...sessionTracks].filter((t): t is Track => t != null)
+
     const playTrack = (track: Track) => {
-      const allTracks = [seedTrack, ...sessionTracks].filter((t): t is Track => t != null)
-      void playerOrchestrator.playFromQueue(track, allTracks)
+      onPlayRadioTrack(track, allTracks)
     }
 
     return (

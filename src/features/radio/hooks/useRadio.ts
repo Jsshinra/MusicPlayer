@@ -12,7 +12,10 @@ export function useRadio() {
 
   const pendingIdsRef = useRef<string[]>([])
   const isDownloadingRef = useRef(false)
-  const sessionYtIdsRef = useRef<string[]>([])
+  // ytIds of tracks already downloaded this session (to skip on re-seed)
+  const downloadedYtIdsRef = useRef<string[]>([])
+  // ytId to use as base for the next mix fetch
+  const reseedIdRef = useRef<string | null>(null)
   const outputDirRef = useRef<string>('')
 
   const triggerNextDownload = useCallback(async () => {
@@ -20,10 +23,13 @@ export function useRadio() {
     if (!useAppStore.getState().radioActive) return
 
     if (pendingIdsRef.current.length === 0) {
-      const lastId = sessionYtIdsRef.current[sessionYtIdsRef.current.length - 1]
-      if (!lastId) return
-      const ids = await window.radioAPI.getMixIds(lastId)
-      const known = new Set(sessionYtIdsRef.current)
+      const seedId = reseedIdRef.current
+      if (!seedId) return
+      const ids = await window.radioAPI.getMixIds(seedId)
+      const known = new Set([
+        ...downloadedYtIdsRef.current,
+        ...useAppStore.getState().libraryTracks.map((t) => t.youtubeId).filter(Boolean) as string[],
+      ])
       pendingIdsRef.current = ids.filter((id) => !known.has(id))
       if (pendingIdsRef.current.length === 0) return
     }
@@ -45,7 +51,7 @@ export function useRadio() {
     }
   }, [triggerNextDownload])
 
-  // IPC listeners — mounted once and stable for the app lifetime
+  // IPC listeners — mounted once for the app lifetime
   useEffect(() => {
     window.radioAPI.onTrackReady(async ({ filePath, youtubeId }) => {
       try {
@@ -66,7 +72,9 @@ export function useRadio() {
         s.appendLibraryTracks([track])
         s.appendToQueue(track)
         s.appendRadioSessionTrack(track.id)
-        sessionYtIdsRef.current.push(youtubeId)
+        downloadedYtIdsRef.current.push(youtubeId)
+        // Last downloaded track becomes the next re-seed base
+        reseedIdRef.current = youtubeId
       } catch (err) {
         console.warn('[radio] importFromPath failed:', err)
       }
@@ -80,6 +88,31 @@ export function useRadio() {
 
     return () => window.radioAPI.removeAllListeners()
   }, [checkBuffer])
+
+  // On mount: if radio was active when app closed, restore refs so future
+  // downloads work — but do NOT start downloading yet.
+  useEffect(() => {
+    const s = useAppStore.getState()
+    if (!s.radioActive) return
+
+    void window.libraryAPI.getMusicDir().then((dir) => {
+      outputDirRef.current = dir
+
+      // Rebuild downloaded ytIds from persisted session tracks
+      const ytIds = s.radioSessionTrackIds
+        .map((id) => s.libraryTracks.find((t) => t.id === id)?.youtubeId)
+        .filter(Boolean) as string[]
+      downloadedYtIdsRef.current = ytIds
+
+      // Re-seed base: last downloaded track, or the seed track itself
+      const lastYtId = ytIds[ytIds.length - 1]
+      const seedTrack = s.radioSeedTrackId
+        ? s.libraryTracks.find((t) => t.id === s.radioSeedTrackId)
+        : null
+      reseedIdRef.current = lastYtId ?? seedTrack?.youtubeId ?? null
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []) // run once on mount, no downloads triggered
 
   // Watch queue advancement to refill buffer
   const currentQueueIndex = useAppStore((s) => s.currentQueueIndex)
@@ -114,8 +147,9 @@ export function useRadio() {
           .filter(Boolean) as string[]
       )
       pendingIdsRef.current = mixIds.filter((id) => !knownYtIds.has(id))
-      sessionYtIdsRef.current = []
+      downloadedYtIdsRef.current = []
       isDownloadingRef.current = false
+      reseedIdRef.current = seedId
 
       const s = useAppStore.getState()
       s.clearRadioSession()
@@ -130,12 +164,25 @@ export function useRadio() {
     }
   }, [triggerNextDownload])
 
+  // Called when user clicks play on a track in the active radio view.
+  // That track becomes the new re-seed base; downloads only start when
+  // the queue buffer needs filling (checkBuffer via currentQueueIndex effect).
+  const playRadioTrack = useCallback((track: Track, allRadioTracks: Track[]) => {
+    // Update re-seed base to the played track
+    if (track.youtubeId) {
+      reseedIdRef.current = track.youtubeId
+      pendingIdsRef.current = [] // force fresh mix fetch on next download
+    }
+    void playerOrchestrator.playFromQueue(track, allRadioTracks)
+  }, [])
+
   const stopRadio = useCallback(() => {
     window.radioAPI.cancel()
     isDownloadingRef.current = false
     setIsDownloading(false)
     pendingIdsRef.current = []
-    sessionYtIdsRef.current = []
+    downloadedYtIdsRef.current = []
+    reseedIdRef.current = null
     useAppStore.getState().clearRadioSession()
   }, [])
 
@@ -144,7 +191,8 @@ export function useRadio() {
     isDownloadingRef.current = false
     setIsDownloading(false)
     pendingIdsRef.current = []
-    sessionYtIdsRef.current = []
+    downloadedYtIdsRef.current = []
+    reseedIdRef.current = null
     useAppStore.getState().clearRadioSession()
   }, [])
 
@@ -159,6 +207,7 @@ export function useRadio() {
     isDownloading,
     isResolving,
     startRadio,
+    playRadioTrack,
     stopRadio,
     refreshRadio,
   }
