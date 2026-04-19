@@ -12,6 +12,8 @@ import { CreatePlaylistModal } from "../../features/playlists/components/CreateP
 import { SettingsView } from "../../features/settings/components/SettingsView";
 import { PlayerBar } from "../../features/player/components/PlayerBar";
 import { NowPlayingPanel } from "../../features/player/components/NowPlayingPanel";
+import { RadioSection } from "../../features/radio/components/RadioSection";
+import { useRadio } from "../../features/radio/hooks/useRadio";
 import { AmbientGlow } from "../../shared/components/AmbientGlow";
 import { VoiceSearchOverlay } from "../../shared/components/VoiceSearchOverlay";
 import { Sidebar } from "./Sidebar";
@@ -19,7 +21,7 @@ import { useAppStore } from "../store/useAppStore";
 import { useVoiceSearch } from "../../features/voice/hooks/useVoiceSearch";
 import { playerOrchestrator } from "../../core/player/player-orchestrator";
 
-export type ActiveView = "library" | "recents" | "queue" | "download" | "spotify-download" | "playlist-detail" | "settings";
+export type ActiveView = "library" | "recents" | "queue" | "download" | "spotify-download" | "playlist-detail" | "settings" | "radio";
 
 export default function AppLayout() {
   const t = useTranslation();
@@ -55,6 +57,7 @@ export default function AppLayout() {
   const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
 
   const { state: voiceState, start: startVoice, dismiss: dismissVoice } = useVoiceSearch()
+  const { radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading: radioIsDownloading, isResolving: radioIsResolving, startRadio, stopRadio, refreshRadio } = useRadio()
 
   const scanAndImportDir = async () => {
     const allPaths = await window.libraryAPI.scanMusicDir()
@@ -121,6 +124,28 @@ export default function AppLayout() {
       showToast(`Error al actualizar: ${msg}`)
     })
     return () => window.updaterAPI.removeAllListeners()
+  }, [])
+
+  // On startup: backfill youtubeId for tracks that don't have it yet
+  useEffect(() => {
+    const missing = libraryTracks.filter((t) => !t.youtubeId && t.localPath)
+    if (missing.length === 0) return
+    missing.forEach(async (t) => {
+      const id = await window.libraryAPI.readYoutubeId(t.localPath!)
+      if (!id) return
+      useAppStore.setState((s) => ({
+        libraryTracks: s.libraryTracks.map((lt) =>
+          lt.id === t.id ? { ...lt, youtubeId: id } : lt
+        ),
+        queue: s.queue.map((qt) =>
+          qt.id === t.id ? { ...qt, youtubeId: id } : qt
+        ),
+        currentTrack: s.currentTrack?.id === t.id
+          ? { ...s.currentTrack, youtubeId: id }
+          : s.currentTrack,
+      }))
+    })
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // On startup: remove any tracks whose file no longer exists on disk.
@@ -302,6 +327,18 @@ export default function AppLayout() {
       <div className="relative z-10 flex flex-1 flex-col bg-black/10 rounded-xl overflow-hidden">
         <NowPlayingPanel open={isNowPlayingOpen} onClose={() => setIsNowPlayingOpen(false)} />
         <main className="flex-1 overflow-y-auto px-6 py-6 md:px-8 md:py-8">
+          {activeView === "radio" && (
+            <RadioSection
+              radioActive={radioActive}
+              radioSeedTrackId={radioSeedTrackId}
+              radioSessionTrackIds={radioSessionTrackIds}
+              isDownloading={radioIsDownloading}
+              isResolving={radioIsResolving}
+              onStartRadio={startRadio}
+              onStop={stopRadio}
+              onRefresh={refreshRadio}
+            />
+          )}
           {activeView === "library" && <LocalLibrarySection onToast={showToast} />}
           {activeView === "recents" && <RecentTracksSection />}
           {activeView === "queue" && <QueueSection />}

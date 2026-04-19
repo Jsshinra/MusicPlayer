@@ -36,6 +36,14 @@ function IconSpotify() {
   );
 }
 
+function IconRadio() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M3.05 3.05a7 7 0 0 0 0 9.9.5.5 0 0 1-.707.707 8 8 0 0 1 0-11.314.5.5 0 0 1 .707.707zm2.122 2.122a4 4 0 0 0 0 5.656.5.5 0 1 1-.707.707 5 5 0 0 1 0-7.07.5.5 0 0 1 .707.707zm5.656-.707a.5.5 0 0 1 .707 0 5 5 0 0 1 0 7.07.5.5 0 0 1-.707-.707 4 4 0 0 0 0-5.656.5.5 0 0 1 0-.707zm2.122-2.122a.5.5 0 0 1 .707 0 8 8 0 0 1 0 11.314.5.5 0 0 1-.707-.707 7 7 0 0 0 0-9.9.5.5 0 0 1 0-.707zM8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM6 8a2 2 0 1 1 4 0 2 2 0 0 1-4 0z"/>
+    </svg>
+  )
+}
+
 function IconClock() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
@@ -161,6 +169,12 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
             label={t.queue}
             active={activeView === "queue"}
             onClick={() => onViewChange("queue")}
+          />
+          <NavItem
+            icon={<IconRadio />}
+            label="Radio"
+            active={activeView === "radio"}
+            onClick={() => onViewChange("radio")}
           />
           <NavItem
             icon={<IconClock />}

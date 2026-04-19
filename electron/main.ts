@@ -9,8 +9,10 @@ import {
   searchYoutube,
   startSpotifyDownload,
 } from './downloader'
+import { startMixDownload, cancelMix } from './mix-handler'
+import { getRadioMixIds, resolveSeedYoutubeId, downloadRadioTrack, cancelRadio } from './radio-handler'
 import { scrapeSpotifyPlaylist } from './spotify-scraper'
-import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir } from './library-handler'
+import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir, readYoutubeId } from './library-handler'
 import {
   initWhisperCache,
   loadWhisper,
@@ -81,9 +83,11 @@ ipcMain.on('store:remove', (event, key: string) => {
 // ── Window ────────────────────────────────────────────────────────────────────
 
 function createTray() {
-  const iconPath = join(__dirname, '../build/icon.ico')
-  const icon = nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
-  tray = new Tray(icon)
+  const iconPath = app.isPackaged
+    ? join(process.resourcesPath, 'icon.ico')
+    : join(__dirname, '../build/icon.ico')
+  const icon = nativeImage.createFromPath(iconPath)
+  tray = new Tray(icon.isEmpty() ? nativeImage.createEmpty() : icon)
   tray.setToolTip('Lumen')
 
   const menu = Menu.buildFromTemplate([
@@ -244,6 +248,7 @@ ipcMain.handle('library:reset-music-dir', (): { newDir: string; oldDir: string }
 
 ipcMain.handle('library:pick-files', () => pickAndImportFiles())
 ipcMain.handle('library:import-from-path', (_e, filePath: string) => importFromPath(filePath))
+ipcMain.handle('library:read-youtube-id', (_e, filePath: string) => readYoutubeId(filePath))
 ipcMain.handle('library:check-paths', (_e, paths: string[]): string[] =>
   paths.filter((p) => !existsSync(p))
 )
@@ -290,6 +295,34 @@ ipcMain.on('download:start', async (_event, { url, outputDir }: { url: string; o
 })
 
 ipcMain.on('download:cancel', () => cancelDownload())
+
+// ── Mix (YouTube Radio) ───────────────────────────────────────────────────────
+
+ipcMain.on('mix:start', (_e, { videoId, outputDir, knownIds }: { videoId: string; outputDir: string; knownIds: string[] }) => {
+  if (!win) return
+  try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
+  void startMixDownload(videoId, outputDir, win, knownIds)
+})
+
+ipcMain.on('mix:cancel', () => cancelMix())
+
+// ── Radio ─────────────────────────────────────────────────────────────────────
+
+ipcMain.handle('radio:resolve-seed', (_e, { title, artist }: { title: string; artist: string }) =>
+  resolveSeedYoutubeId(title, artist)
+)
+
+ipcMain.handle('radio:get-mix-ids', (_e, { seedId }: { seedId: string }) =>
+  getRadioMixIds(seedId)
+)
+
+ipcMain.on('radio:download-track', (_e, { videoId, outputDir }: { videoId: string; outputDir: string }) => {
+  if (!win) return
+  try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
+  void downloadRadioTrack(videoId, outputDir, win)
+})
+
+ipcMain.on('radio:cancel', () => cancelRadio())
 
 ipcMain.handle('spotify:scrape-playlist', (_e, url: string) =>
   scrapeSpotifyPlaylist(url)
@@ -407,6 +440,7 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
   isQuitting = true
   cancelDownload()
+  cancelRadio()
   destroyDiscord()
   musicDirWatcher?.close()
   globalShortcut.unregisterAll()

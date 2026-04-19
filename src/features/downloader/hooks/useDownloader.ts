@@ -66,6 +66,7 @@ export function useDownloader(outputDir: string) {
             uri: localPathToFileUri(meta.path),
             localPath: meta.path,
             artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
+            youtubeId: meta.youtubeId,
           }
 
           useAppStore.getState().appendLibraryTracks([track])

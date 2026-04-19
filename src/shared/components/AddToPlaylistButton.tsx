@@ -61,6 +61,9 @@ export function AddToPlaylistButton({ trackId, onToast }: Props) {
           className="absolute bottom-full right-0 mb-1 z-50 min-w-[160px] max-w-[220px] rounded-xl border border-zinc-700 bg-zinc-900 shadow-xl overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
+          <p className="px-3 pt-2.5 pb-1.5 text-[10px] font-medium uppercase tracking-widest text-zinc-500 border-b border-zinc-800">
+            Añadir a playlist
+          </p>
           {available.length === 0 ? (
             <p className="px-3 py-2.5 text-xs text-zinc-500 italic">
               {t.alreadyInAllPlaylists}

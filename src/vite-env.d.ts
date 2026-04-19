@@ -59,6 +59,24 @@ interface Window {
     onClosed(cb: () => void): void
     removeAllListeners(): void
   }
+  radioAPI: {
+    resolveSeed(title: string, artist: string): Promise<string | null>
+    getMixIds(seedId: string): Promise<string[]>
+    downloadTrack(videoId: string, outputDir: string): void
+    cancel(): void
+    onTrackReady(cb: (data: { filePath: string; youtubeId: string }) => void): void
+    onDownloadDone(cb: () => void): void
+    removeAllListeners(): void
+  }
+  mixAPI: {
+    start(videoId: string, outputDir: string, knownIds: string[]): void
+    cancel(): void
+    onProgress(cb: (data: { done: number; total: number; stage: string }) => void): void
+    onTrackReady(cb: (data: { filePath: string }) => void): void
+    onDone(cb: (data: { count: number }) => void): void
+    onError(cb: (msg: string) => void): void
+    removeAllListeners(): void
+  }
   updaterAPI: {
     onUpdateAvailable(cb: () => void): void
     onUpdateDownloaded(cb: () => void): void
@@ -94,6 +112,7 @@ interface Window {
   libraryAPI: {
     pickFiles(): Promise<TrackMeta[]>
     importFromPath(filePath: string): Promise<TrackMeta>
+    readYoutubeId(filePath: string): Promise<string | undefined>
     checkPaths(paths: string[]): Promise<string[]>
     deleteFile(filePath: string): Promise<void>
     scanMusicDir(): Promise<string[]>

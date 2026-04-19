@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('fileUtils', {
 contextBridge.exposeInMainWorld('libraryAPI', {
   pickFiles: (): Promise<TrackMeta[]> => ipcRenderer.invoke('library:pick-files'),
   importFromPath: (filePath: string): Promise<TrackMeta> => ipcRenderer.invoke('library:import-from-path', filePath),
+  readYoutubeId: (filePath: string): Promise<string | undefined> => ipcRenderer.invoke('library:read-youtube-id', filePath),
   checkPaths: (paths: string[]): Promise<string[]> => ipcRenderer.invoke('library:check-paths', paths),
   deleteFile: (filePath: string): Promise<void> => ipcRenderer.invoke('library:delete-file', filePath),
   scanMusicDir: (): Promise<string[]> => ipcRenderer.invoke('library:scan-music-dir'),
@@ -134,6 +135,53 @@ contextBridge.exposeInMainWorld('discordAPI', {
   },
   removeReconnectedListener: (): void => {
     ipcRenderer.removeAllListeners('discord:reconnected')
+  },
+})
+
+// Mix (YouTube Radio) API
+contextBridge.exposeInMainWorld('mixAPI', {
+  start: (videoId: string, outputDir: string, knownIds: string[]): void => {
+    ipcRenderer.send('mix:start', { videoId, outputDir, knownIds })
+  },
+  cancel: (): void => { ipcRenderer.send('mix:cancel') },
+  onProgress: (cb: (data: { done: number; total: number; stage: string }) => void): void => {
+    ipcRenderer.on('mix:progress', (_e, data) => cb(data))
+  },
+  onTrackReady: (cb: (data: { filePath: string }) => void): void => {
+    ipcRenderer.on('mix:track-ready', (_e, data) => cb(data))
+  },
+  onDone: (cb: (data: { count: number }) => void): void => {
+    ipcRenderer.on('mix:done', (_e, data) => cb(data))
+  },
+  onError: (cb: (msg: string) => void): void => {
+    ipcRenderer.on('mix:error', (_e, msg) => cb(msg))
+  },
+  removeAllListeners: (): void => {
+    ;['mix:progress', 'mix:track-ready', 'mix:done', 'mix:error'].forEach((ch) =>
+      ipcRenderer.removeAllListeners(ch)
+    )
+  },
+})
+
+// Radio API
+contextBridge.exposeInMainWorld('radioAPI', {
+  resolveSeed: (title: string, artist: string): Promise<string | null> =>
+    ipcRenderer.invoke('radio:resolve-seed', { title, artist }),
+  getMixIds: (seedId: string): Promise<string[]> =>
+    ipcRenderer.invoke('radio:get-mix-ids', { seedId }),
+  downloadTrack: (videoId: string, outputDir: string): void => {
+    ipcRenderer.send('radio:download-track', { videoId, outputDir })
+  },
+  cancel: (): void => { ipcRenderer.send('radio:cancel') },
+  onTrackReady: (cb: (data: { filePath: string; youtubeId: string }) => void): void => {
+    ipcRenderer.on('radio:track-ready', (_e, data) => cb(data))
+  },
+  onDownloadDone: (cb: () => void): void => {
+    ipcRenderer.on('radio:download-done', cb)
+  },
+  removeAllListeners: (): void => {
+    ipcRenderer.removeAllListeners('radio:track-ready')
+    ipcRenderer.removeAllListeners('radio:download-done')
   },
 })
 

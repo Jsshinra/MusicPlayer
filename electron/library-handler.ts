@@ -109,6 +109,41 @@ function cleanTitle(raw: string): string {
     .trim()
 }
 
+const YT_ID_RE = /(?:youtube\.com\/watch\?v=|youtu\.be\/|[?&]v=|watch\?v=)([A-Za-z0-9_-]{11})/
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function extractYoutubeIdFromMeta(common: any, native: Record<string, any[]>): string | undefined {
+  const candidates: string[] = []
+
+  // common.comment is string[]
+  if (Array.isArray(common.comment)) {
+    for (const c of common.comment) {
+      if (typeof c === 'string') candidates.push(c)
+      else if (c?.text) candidates.push(c.text)
+    }
+  }
+
+  const nativeTags = native['ID3v2.4'] ?? native['ID3v2.3'] ?? native['ID3v2.2'] ?? []
+  for (const tag of nativeTags) {
+    if (typeof tag.value === 'string') candidates.push(tag.value)
+    else if (tag.value?.text) candidates.push(tag.value.text)
+  }
+
+  for (const s of candidates) {
+    const m = YT_ID_RE.exec(s)
+    if (m) return m[1]
+  }
+  return undefined
+}
+
+/** Reads only the YouTube ID from a file's ID3 tags — no copy, no artwork. */
+export async function readYoutubeId(filePath: string): Promise<string | undefined> {
+  try {
+    const { common, native } = await parseFile(filePath, { skipCovers: true, duration: false })
+    return extractYoutubeIdFromMeta(common, native)
+  } catch { return undefined }
+}
+
 /**
  * Copies the file to the MusicApp folder (if not already there),
  * then reads its metadata and caches artwork.
@@ -123,7 +158,7 @@ async function readMeta(filePath: string): Promise<TrackMeta> {
   }
 
   try {
-    const { common, format } = await parseFile(targetPath, { skipCovers: false, duration: true })
+    const { common, format, native } = await parseFile(targetPath, { skipCovers: false, duration: true })
 
     let artworkPath: string | undefined
     const pic = common.picture?.[0]
@@ -135,17 +170,8 @@ async function readMeta(filePath: string): Promise<TrackMeta> {
       }
     }
 
-    // yt-dlp embeds the YouTube URL in the comment or purl tag
-    const ytUrlSources = [
-      common.comment,
-      (common as Record<string, unknown>).purl as string | undefined,
-    ]
-    let youtubeId: string | undefined
-    for (const src of ytUrlSources) {
-      if (!src) continue
-      const match = /(?:youtube\.com\/watch\?v=|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(src)
-      if (match) { youtubeId = match[1]; break }
-    }
+    const youtubeId = extractYoutubeIdFromMeta(common, native)
+
 
     return {
       path: targetPath,

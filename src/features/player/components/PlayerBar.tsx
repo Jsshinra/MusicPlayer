@@ -1,6 +1,7 @@
-import { ChangeEvent } from "react";
+import { ChangeEvent, useState } from "react";
 import { playerOrchestrator } from "../../../core/player/player-orchestrator";
 import { useAppStore, type RepeatMode } from "../../../app/store/useAppStore";
+import { useMix, type MixState } from "../../mix/hooks/useMix";
 import { formatMsToClock } from "../../../shared/utils/format-time";
 
 /* ── SVG icons (inline, no external deps) ─────────────────── */
@@ -85,9 +86,23 @@ function IconMiniPlayer() {
   );
 }
 
+function IconRadio() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/>
+      <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/>
+      <circle cx="12" cy="12" r="2"/>
+      <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/>
+      <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>
+    </svg>
+  );
+}
+
 export function PlayerBar({ onExpandNowPlaying, onToggleMiniPlayer, miniPlayerActive }: { onExpandNowPlaying?: () => void; onToggleMiniPlayer?: () => void; miniPlayerActive?: boolean }) {
   /* ── state ───────────────────────────────────────────────── */
   const currentTrack = useAppStore((s) => s.currentTrack);
+  const [mixState, setMixState] = useState<MixState>({ status: 'idle', done: 0, total: 0 });
+  const { start: startMix, cancel: cancelMix } = useMix(mixState, setMixState);
   const playbackState = useAppStore((s) => s.playbackState);
   const progressMs = useAppStore((s) => s.progressMs);
   const durationMs = useAppStore((s) => s.durationMs);
@@ -285,6 +300,29 @@ export function PlayerBar({ onExpandNowPlaying, onToggleMiniPlayer, miniPlayerAc
           >
             <IconRepeat mode={repeatMode} />
           </button>
+
+          {/* Mix / Radio — only when current track has a YouTube ID */}
+          {currentTrack?.youtubeId && (
+            <button
+              type="button"
+              aria-label={mixState.status !== 'idle' ? 'Cancelar radio' : 'Iniciar radio'}
+              onClick={() => mixState.status !== 'idle' ? cancelMix() : startMix(currentTrack.youtubeId!)}
+              title={mixState.status !== 'idle' ? 'Cancelar radio' : 'Radio basada en esta canción'}
+              className={[
+                "flex items-center gap-1 transition-colors text-xs",
+                mixState.status !== 'idle'
+                  ? "text-white"
+                  : "text-zinc-600 hover:text-zinc-400",
+              ].join(" ")}
+            >
+              <IconRadio />
+              {mixState.status !== 'idle' && (
+                <span className="tabular-nums">
+                  {mixState.status === 'extracting' ? '…' : `${mixState.done}/${mixState.total}`}
+                </span>
+              )}
+            </button>
+          )}
         </div>
 
         {/* RIGHT — volume + mini player toggle */}

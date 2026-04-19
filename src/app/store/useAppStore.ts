@@ -45,6 +45,10 @@ interface AppState {
   discordRpcEnabled: boolean;
   crossfadeDuration: number;
   appLanguage: Language;
+  // Radio — not persisted
+  radioActive: boolean;
+  radioSeedTrackId: string | null;
+  radioSessionTrackIds: string[];
 
   setSource: (source: SourceType) => void;
   setPlaybackState: (state: PlaybackState) => void;
@@ -78,6 +82,10 @@ interface AppState {
   setDiscordRpcEnabled: (enabled: boolean) => void;
   setCrossfadeDuration: (v: number) => void;
   setAppLanguage: (lang: Language) => void;
+  setRadioActive: (active: boolean) => void;
+  setRadioSeedTrackId: (id: string | null) => void;
+  appendRadioSessionTrack: (id: string) => void;
+  clearRadioSession: () => void;
 }
  
 export const useAppStore = create<AppState>()(
@@ -108,6 +116,9 @@ export const useAppStore = create<AppState>()(
       discordRpcEnabled: true,
       crossfadeDuration: 0,
       appLanguage: 'es' as Language,
+      radioActive: false,
+      radioSeedTrackId: null,
+      radioSessionTrackIds: [],
  
       setSource: (source) => set({ source }),
       setPlaybackState: (playbackState) => set({ playbackState }),
@@ -196,6 +207,11 @@ export const useAppStore = create<AppState>()(
       setDiscordRpcEnabled: (discordRpcEnabled) => set({ discordRpcEnabled }),
       setCrossfadeDuration: (crossfadeDuration) => set({ crossfadeDuration }),
       setAppLanguage: (appLanguage) => set({ appLanguage }),
+      setRadioActive: (radioActive) => set({ radioActive }),
+      setRadioSeedTrackId: (radioSeedTrackId) => set({ radioSeedTrackId }),
+      appendRadioSessionTrack: (id) =>
+        set((s) => ({ radioSessionTrackIds: [...s.radioSessionTrackIds, id] })),
+      clearRadioSession: () => set({ radioSessionTrackIds: [], radioActive: false, radioSeedTrackId: null }),
     }),
     {
       name: "music-player-store",

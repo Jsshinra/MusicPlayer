@@ -1,4 +1,4 @@
-import { Client } from 'discord-rpc'
+import { Client } from '@xhayper/discord-rpc'
 
 // ── Instrucciones ─────────────────────────────────────────────────────────────
 // 1. Ir a https://discord.com/developers/applications
@@ -51,14 +51,14 @@ async function connect(): Promise<void> {
   isConnecting = true
 
   try {
-    const client = new Client({ transport: 'ipc' })
+    const client = new Client({ clientId: CLIENT_ID })
 
     client.on('disconnected', () => {
       rpc = null
       scheduleReconnect()
     })
 
-    await client.login({ clientId: CLIENT_ID })
+    await client.login()
     rpc = client
     isConnecting = false
     console.log('[discord] connected')
@@ -88,13 +88,15 @@ function scheduleReconnect(): void {
 
 // ── Activity ──────────────────────────────────────────────────────────────────
 
+const trunc = (s: string, max = 128) => s.length > max ? s.slice(0, max - 1) + '…' : s
+
 async function applyActivity(track: DiscordTrack | null, playing: boolean): Promise<void> {
   if (!rpc) return
 
   try {
     if (!track) {
-      await rpc.setActivity({
-        details: lastViewLabel,
+      await rpc.user?.setActivity({
+        details: trunc(lastViewLabel),
         largeImageKey: 'lumen',
         instance: false,
       })
@@ -110,11 +112,12 @@ async function applyActivity(track: DiscordTrack | null, playing: boolean): Prom
       ? `https://i.ytimg.com/vi/${track.youtubeId}/hqdefault.jpg`
       : undefined
 
-    await rpc.setActivity({
-      details: track.title,
-      state: playing
-        ? (track.artist || 'Unknown Artist')
-        : `⏸  ${timeText}  —  ${track.artist || 'Unknown Artist'}`,
+    const artist = track.artist || 'Unknown Artist'
+    const state = playing ? artist : `⏸  ${timeText}  —  ${artist}`
+
+    await rpc.user?.setActivity({
+      details: trunc(track.title),
+      state: trunc(state),
       startTimestamp: playing
         ? new Date(Date.now() - track.progressMs)
         : undefined,
@@ -162,6 +165,7 @@ const VIEW_LABELS: Record<string, string> = {
   download:          'Descargando música',
   'spotify-download':'Descargando música',
   settings:          'En ajustes',
+  radio:             'En la radio',
 }
 
 export function setDiscordView(view: string, playlistName?: string): void {
@@ -186,7 +190,7 @@ export function setDiscordEnabled(value: boolean): void {
       reconnectTimer = null
     }
     if (rpc) {
-      rpc.clearActivity().catch(() => { })
+      rpc.user?.clearActivity().catch(() => { })
     }
   } else {
     // Re-enable: connect and re-apply last state
@@ -200,7 +204,7 @@ export async function destroyDiscord(): Promise<void> {
     reconnectTimer = null
   }
   if (rpc) {
-    try { await rpc.clearActivity() } catch { /* ignore */ }
+    try { await rpc.user?.clearActivity() } catch { /* ignore */ }
     rpc.destroy().catch(() => { })
     rpc = null
   }
