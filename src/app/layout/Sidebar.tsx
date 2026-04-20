@@ -172,7 +172,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
           />
           <NavItem
             icon={<IconRadio />}
-            label="Radio"
+            label={t.radio}
             active={activeView === "radio"}
             onClick={() => onViewChange("radio")}
           />
@@ -282,7 +282,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
           )}
         </div>
         <p className="mt-2 px-3 text-[10px] text-zinc-700 tracking-wide">
-          v1.1.0
+          v1.1.1
         </p>
       </div>
     </aside>

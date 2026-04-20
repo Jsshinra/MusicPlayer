@@ -13,6 +13,7 @@ import { SettingsView } from "../../features/settings/components/SettingsView";
 import { PlayerBar } from "../../features/player/components/PlayerBar";
 import { NowPlayingPanel } from "../../features/player/components/NowPlayingPanel";
 import { RadioSection } from "../../features/radio/components/RadioSection";
+import { RadioDownloadsSection } from "../../features/radio/components/RadioDownloadsSection";
 import { useRadio } from "../../features/radio/hooks/useRadio";
 import { AmbientGlow } from "../../shared/components/AmbientGlow";
 import { VoiceSearchOverlay } from "../../shared/components/VoiceSearchOverlay";
@@ -21,7 +22,7 @@ import { useAppStore } from "../store/useAppStore";
 import { useVoiceSearch } from "../../features/voice/hooks/useVoiceSearch";
 import { playerOrchestrator } from "../../core/player/player-orchestrator";
 
-export type ActiveView = "library" | "recents" | "queue" | "download" | "spotify-download" | "playlist-detail" | "settings" | "radio";
+export type ActiveView = "library" | "recents" | "queue" | "download" | "spotify-download" | "playlist-detail" | "settings" | "radio" | "radio-downloads";
 
 export default function AppLayout() {
   const t = useTranslation();
@@ -57,7 +58,13 @@ export default function AppLayout() {
   const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
 
   const { state: voiceState, start: startVoice, dismiss: dismissVoice } = useVoiceSearch()
-  const { radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading: radioIsDownloading, isResolving: radioIsResolving, startRadio, playRadioTrack, stopRadio, refreshRadio } = useRadio()
+  const { radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading: radioIsDownloading, isResolving: radioIsResolving, startRadio, playRadioTrack, stopRadio, refreshRadio, removeFromRadioQueue } = useRadio()
+
+  const handleDeleteRadioTrack = useCallback(async (track: Track) => {
+    await playerOrchestrator.removeTrackFromQueue(track.id)
+    removeLibraryTracks([track.id])
+    if (track.localPath) window.libraryAPI.deleteFile(track.localPath).catch(() => {})
+  }, [removeLibraryTracks])
 
   const scanAndImportDir = async () => {
     const allPaths = await window.libraryAPI.scanMusicDir()
@@ -213,6 +220,7 @@ export default function AppLayout() {
         ? {
             title: currentTrackForRpc.title,
             artist: currentTrackForRpc.artist,
+            album: currentTrackForRpc.album,
             progressMs: progressMsForRpc,
             durationMs: currentTrackForRpc.durationMs,
             youtubeId: currentTrackForRpc.youtubeId,
@@ -243,6 +251,7 @@ export default function AppLayout() {
           ? {
               title: s.currentTrack.title,
               artist: s.currentTrack.artist,
+              album: s.currentTrack.album,
               progressMs: s.progressMs,
               durationMs: s.currentTrack.durationMs,
               youtubeId: s.currentTrack.youtubeId,
@@ -338,7 +347,13 @@ export default function AppLayout() {
               onPlayRadioTrack={playRadioTrack}
               onStop={stopRadio}
               onRefresh={refreshRadio}
+              onOpenDownloads={() => setActiveView("radio-downloads")}
+              onRemoveFromQueue={(id) => void removeFromRadioQueue(id)}
+              onDeleteTrack={(track) => void handleDeleteRadioTrack(track)}
             />
+          )}
+          {activeView === "radio-downloads" && (
+            <RadioDownloadsSection onBack={() => setActiveView("radio")} />
           )}
           {activeView === "library" && <LocalLibrarySection onToast={showToast} />}
           {activeView === "recents" && <RecentTracksSection />}

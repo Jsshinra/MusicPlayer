@@ -61,7 +61,7 @@ interface Window {
   }
   radioAPI: {
     resolveSeed(title: string, artist: string): Promise<string | null>
-    getMixIds(seedId: string): Promise<string[]>
+    getMixIds(seedId: string): Promise<Array<{ id: string; title: string; uploader: string }>>
     downloadTrack(videoId: string, outputDir: string): void
     cancel(): void
     onTrackReady(cb: (data: { filePath: string; youtubeId: string }) => void): void
@@ -85,7 +85,7 @@ interface Window {
     removeAllListeners(): void
   }
   discordAPI: {
-    update(track: { title: string; artist?: string; progressMs: number; durationMs: number; youtubeId?: string } | null, playing: boolean): void
+    update(track: { title: string; artist?: string; album?: string; progressMs: number; durationMs: number; youtubeId?: string } | null, playing: boolean): void
     setEnabled(value: boolean): void
     setView(view: string, playlistName?: string): void
     onReconnected(cb: () => void): void

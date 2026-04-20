@@ -1,6 +1,7 @@
 import { useAppStore } from '../../../app/store/useAppStore'
 import { localPathToFileUri } from '../../../shared/utils/local-file-uri'
 import { formatMsToClock } from '../../../shared/utils/format-time'
+import { useTranslation } from '../../../shared/i18n/useTranslation'
 import type { Track } from '../../../shared/types/music'
 
 interface Props {
@@ -13,6 +14,9 @@ interface Props {
   onPlayRadioTrack: (track: Track, allTracks: Track[]) => void
   onStop: () => void
   onRefresh: () => void
+  onOpenDownloads: () => void
+  onRemoveFromQueue: (trackId: string) => void
+  onDeleteTrack: (track: Track) => void
 }
 
 function IconRadio() {
@@ -40,6 +44,32 @@ function IconRefresh() {
   )
 }
 
+function IconTrash() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z"/>
+      <path fillRule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1zM4.118 4L4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z"/>
+    </svg>
+  )
+}
+
+function IconRemoveQueue() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z"/>
+    </svg>
+  )
+}
+
+function IconDownloads() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+      <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
+    </svg>
+  )
+}
+
 function IconPlay() {
   return (
     <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
@@ -53,13 +83,25 @@ function TrackRow({
   index,
   isPlaying,
   isSeed,
+  canRemoveFromQueue,
+  seedLabel,
+  removeFromQueueTitle,
+  deleteTitle,
   onPlay,
+  onRemoveFromQueue,
+  onDelete,
 }: {
   track: Track
   index: number
   isPlaying: boolean
   isSeed: boolean
+  canRemoveFromQueue: boolean
+  seedLabel: string
+  removeFromQueueTitle: string
+  deleteTitle: string
   onPlay: () => void
+  onRemoveFromQueue?: () => void
+  onDelete?: () => void
 }) {
   return (
     <div
@@ -101,19 +143,44 @@ function TrackRow({
         </p>
         <p className="truncate text-xs text-zinc-500 leading-tight mt-0.5">
           {track.artist}
-          {isSeed && <span className="ml-2 text-[10px] uppercase tracking-wide text-zinc-600">seed</span>}
+          {isSeed && <span className="ml-2 text-[10px] uppercase tracking-wide text-zinc-600">{seedLabel}</span>}
         </p>
       </div>
 
-      {/* Duration */}
-      <span className="shrink-0 text-xs tabular-nums text-zinc-600">
+      {/* Duration — fades out on hover to reveal actions */}
+      <span className="shrink-0 text-xs tabular-nums text-zinc-600 group-hover:opacity-0 transition-opacity duration-100">
         {formatMsToClock(track.durationMs)}
       </span>
+
+      {/* Row actions — absolute, replace duration on hover */}
+      {(onRemoveFromQueue || onDelete) && (
+        <div className="absolute right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-100">
+          {canRemoveFromQueue && onRemoveFromQueue && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onRemoveFromQueue() }}
+              title={removeFromQueueTitle}
+              className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:text-yellow-400 transition-colors"
+            >
+              <IconRemoveQueue />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              onClick={(e) => { e.stopPropagation(); onDelete() }}
+              title={deleteTitle}
+              className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:text-red-400 transition-colors"
+            >
+              <IconTrash />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   )
 }
 
-export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading, isResolving, onStartRadio, onPlayRadioTrack, onStop, onRefresh }: Props) {
+export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading, isResolving, onStartRadio, onPlayRadioTrack, onStop, onRefresh, onOpenDownloads, onRemoveFromQueue, onDeleteTrack }: Props) {
+  const t = useTranslation()
   const libraryTracks = useAppStore((s) => s.libraryTracks)
   const currentTrack = useAppStore((s) => s.currentTrack)
 
@@ -137,27 +204,35 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
             <span className="text-zinc-400">
               <IconRadio />
             </span>
-            <h2 className="text-base font-semibold text-white">Radio</h2>
+            <h2 className="text-base font-semibold text-white">{t.radio}</h2>
             <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-400">
-              Activa
+              {t.radioActive}
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={onOpenDownloads}
+              title={t.radioViewDownloadsTitle}
+              className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-500 hover:border-zinc-600 hover:text-white transition-colors"
+            >
+              <IconDownloads />
+              {t.radioDownloads}
+            </button>
+            <button
               onClick={onRefresh}
-              title="Nueva sesión"
+              title={t.radioNewSession}
               className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-500 hover:border-zinc-600 hover:text-white transition-colors"
             >
               <IconRefresh />
-              Nueva sesión
+              {t.radioNewSession}
             </button>
             <button
               onClick={onStop}
-              title="Detener radio"
+              title={t.radioStopTitle}
               className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-500 hover:border-red-900 hover:text-red-400 transition-colors"
             >
               <IconStop />
-              Detener
+              {t.radioStop}
             </button>
           </div>
         </div>
@@ -171,22 +246,36 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
               index={1}
               isPlaying={currentTrack?.id === seedTrack.id}
               isSeed
+              canRemoveFromQueue={false}
+              seedLabel={t.radioSeedLabel}
+              removeFromQueueTitle={t.radioRemoveFromQueue}
+              deleteTitle={t.radioDeleteTrack}
               onPlay={() => playTrack(seedTrack)}
+              onDelete={() => onDeleteTrack(seedTrack)}
             />
           )}
-          {sessionTracks.map((track, i) => (
-            <TrackRow
-              key={track.id}
-              track={track}
-              index={i + 2}
-              isPlaying={currentTrack?.id === track.id}
-              isSeed={false}
-              onPlay={() => playTrack(track)}
-            />
-          ))}
+          {sessionTracks.map((track, i) => {
+            const isCurrent = currentTrack?.id === track.id
+            return (
+              <TrackRow
+                key={track.id}
+                track={track}
+                index={i + 2}
+                isPlaying={isCurrent}
+                isSeed={false}
+                canRemoveFromQueue={!isCurrent}
+                seedLabel={t.radioSeedLabel}
+                removeFromQueueTitle={t.radioRemoveFromQueue}
+                deleteTitle={t.radioDeleteTrack}
+                onPlay={() => playTrack(track)}
+                onRemoveFromQueue={() => onRemoveFromQueue(track.id)}
+                onDelete={() => onDeleteTrack(track)}
+              />
+            )
+          })}
           {sessionTracks.length === 0 && !isDownloading && (
             <p className="px-3 py-4 text-sm text-zinc-600 italic">
-              Buscando canciones similares…
+              {t.radioSearchingShort}
             </p>
           )}
           {isDownloading && (
@@ -194,7 +283,7 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
               <svg className="animate-spin shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M21 12a9 9 0 1 1-6.219-8.56" />
               </svg>
-              Descargando próxima canción…
+              {t.radioDownloadingNext}
             </div>
           )}
         </div>
@@ -206,16 +295,26 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
   return (
     <div className="flex flex-col gap-4">
       {/* Header */}
-      <div className="flex items-center gap-2.5">
-        <span className="text-zinc-400">
-          <IconRadio />
-        </span>
-        <div>
-          <h2 className="text-base font-semibold text-white leading-tight">Radio</h2>
-          <p className="text-xs text-zinc-600 mt-0.5">
-            Selecciona una canción para iniciar la radio
-          </p>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="text-zinc-400">
+            <IconRadio />
+          </span>
+          <div>
+            <h2 className="text-base font-semibold text-white leading-tight">{t.radio}</h2>
+            <p className="text-xs text-zinc-600 mt-0.5">
+              {t.radioSelectSeedHint}
+            </p>
+          </div>
         </div>
+        <button
+          onClick={onOpenDownloads}
+          title={t.radioViewDownloadsTitle}
+          className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-500 hover:border-zinc-600 hover:text-white transition-colors"
+        >
+          <IconDownloads />
+          {t.radioDownloads}
+        </button>
       </div>
 
       {isResolving && (
@@ -223,13 +322,13 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
           <svg className="animate-spin shrink-0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M21 12a9 9 0 1 1-6.219-8.56" />
           </svg>
-          Buscando canciones similares en YouTube…
+          {t.radioSearchingLong}
         </div>
       )}
 
       {libraryTracks.length === 0 ? (
         <p className="text-sm text-zinc-600 italic px-1">
-          No hay canciones en la biblioteca.
+          {t.radioNoLibrary}
         </p>
       ) : (
         <div className="flex flex-col gap-0.5">

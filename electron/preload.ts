@@ -167,7 +167,7 @@ contextBridge.exposeInMainWorld('mixAPI', {
 contextBridge.exposeInMainWorld('radioAPI', {
   resolveSeed: (title: string, artist: string): Promise<string | null> =>
     ipcRenderer.invoke('radio:resolve-seed', { title, artist }),
-  getMixIds: (seedId: string): Promise<string[]> =>
+  getMixIds: (seedId: string): Promise<Array<{ id: string; title: string; uploader: string }>> =>
     ipcRenderer.invoke('radio:get-mix-ids', { seedId }),
   downloadTrack: (videoId: string, outputDir: string): void => {
     ipcRenderer.send('radio:download-track', { videoId, outputDir })

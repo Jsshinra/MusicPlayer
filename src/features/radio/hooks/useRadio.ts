@@ -5,42 +5,87 @@ import type { Track } from '../../../shared/types/music'
 import { playerOrchestrator } from '../../../core/player/player-orchestrator'
 
 const BUFFER_SIZE = 2
+const ARTIST_VARIANCE_WINDOW = 2 // avoid uploader that matches any of the last N downloaded
+
+/** Normalize a title/uploader for rough similarity dedup. */
+function normalizeForMatch(s: string | undefined): string {
+  if (!s) return ''
+  return s
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+    .replace(/\b(official|oficial|video|audio|lyric|lyrics|visualizer|hd|hq|4k|mv|vevo|clip|remix|version|edit)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+interface MixCandidate { id: string; title: string; uploader: string }
 
 export function useRadio() {
   const [isDownloading, setIsDownloading] = useState(false)
   const [isResolving, setIsResolving] = useState(false)
 
-  const pendingIdsRef = useRef<string[]>([])
+  const pendingRef = useRef<MixCandidate[]>([])
   const isDownloadingRef = useRef(false)
   // ytIds of tracks already downloaded this session (to skip on re-seed)
   const downloadedYtIdsRef = useRef<string[]>([])
+  // uploaders of recently downloaded tracks (for artist variance)
+  const recentUploadersRef = useRef<string[]>([])
   // ytId to use as base for the next mix fetch
   const reseedIdRef = useRef<string | null>(null)
   const outputDirRef = useRef<string>('')
+
+  /**
+   * Filter mix candidates:
+   *  - drop ytIds already in library or already downloaded this session
+   *  - drop entries whose normalized title matches an existing library track title (by same artist-ish)
+   *  - prefer candidates whose uploader isn't in the recent-uploader window (variance)
+   */
+  const filterCandidates = useCallback((candidates: MixCandidate[]): MixCandidate[] => {
+    const s = useAppStore.getState()
+    const knownYtIds = new Set<string>([
+      ...downloadedYtIdsRef.current,
+      ...(s.libraryTracks.map((t) => t.youtubeId).filter(Boolean) as string[]),
+    ])
+    const libraryTitles = new Set(
+      s.libraryTracks.map((t) => normalizeForMatch(t.title)).filter(Boolean)
+    )
+
+    const base = candidates.filter((c) => {
+      if (knownYtIds.has(c.id)) return false
+      const norm = normalizeForMatch(c.title)
+      if (norm && libraryTitles.has(norm)) return false
+      return true
+    })
+
+    const recentSet = new Set(
+      recentUploadersRef.current.slice(-ARTIST_VARIANCE_WINDOW).map((u) => u.toLowerCase())
+    )
+    const varied = base.filter((c) => !recentSet.has((c.uploader || '').toLowerCase()))
+    return varied.length > 0 ? varied : base
+  }, [])
 
   const triggerNextDownload = useCallback(async () => {
     if (isDownloadingRef.current) return
     if (!useAppStore.getState().radioActive) return
 
-    if (pendingIdsRef.current.length === 0) {
+    if (pendingRef.current.length === 0) {
       const seedId = reseedIdRef.current
       if (!seedId) return
-      const ids = await window.radioAPI.getMixIds(seedId)
-      const known = new Set([
-        ...downloadedYtIdsRef.current,
-        ...useAppStore.getState().libraryTracks.map((t) => t.youtubeId).filter(Boolean) as string[],
-      ])
-      pendingIdsRef.current = ids.filter((id) => !known.has(id))
-      if (pendingIdsRef.current.length === 0) return
+      const candidates = await window.radioAPI.getMixIds(seedId)
+      pendingRef.current = filterCandidates(candidates)
+      if (pendingRef.current.length === 0) return
     }
 
-    const videoId = pendingIdsRef.current.shift()
-    if (!videoId) return
+    const next = pendingRef.current.shift()
+    if (!next) return
 
     isDownloadingRef.current = true
     setIsDownloading(true)
-    window.radioAPI.downloadTrack(videoId, outputDirRef.current)
-  }, [])
+    // remember the uploader we're about to download for variance tracking
+    if (next.uploader) recentUploadersRef.current.push(next.uploader)
+    window.radioAPI.downloadTrack(next.id, outputDirRef.current)
+  }, [filterCandidates])
 
   const checkBuffer = useCallback(() => {
     const s = useAppStore.getState()
@@ -72,6 +117,7 @@ export function useRadio() {
         s.appendLibraryTracks([track])
         s.appendToQueue(track)
         s.appendRadioSessionTrack(track.id)
+        s.appendRadioDownloadedTrack(track.id)
         downloadedYtIdsRef.current.push(youtubeId)
         // Last downloaded track becomes the next re-seed base
         reseedIdRef.current = youtubeId
@@ -104,6 +150,11 @@ export function useRadio() {
         .filter(Boolean) as string[]
       downloadedYtIdsRef.current = ytIds
 
+      // Rebuild recent uploaders (artist names) for variance
+      recentUploadersRef.current = s.radioSessionTrackIds
+        .map((id) => s.libraryTracks.find((t) => t.id === id)?.artist)
+        .filter((a): a is string => Boolean(a))
+
       // Re-seed base: last downloaded track, or the seed track itself
       const lastYtId = ytIds[ytIds.length - 1]
       const seedTrack = s.radioSeedTrackId
@@ -135,21 +186,17 @@ export function useRadio() {
         return
       }
 
-      const mixIds = await window.radioAPI.getMixIds(seedId)
-      if (mixIds.length === 0) {
+      const candidates = await window.radioAPI.getMixIds(seedId)
+      if (candidates.length === 0) {
         console.warn('[radio] no mix IDs returned for seed:', seedId)
         return
       }
 
-      const knownYtIds = new Set(
-        useAppStore.getState().libraryTracks
-          .map((t) => t.youtubeId)
-          .filter(Boolean) as string[]
-      )
-      pendingIdsRef.current = mixIds.filter((id) => !knownYtIds.has(id))
       downloadedYtIdsRef.current = []
+      recentUploadersRef.current = []
       isDownloadingRef.current = false
       reseedIdRef.current = seedId
+      pendingRef.current = filterCandidates(candidates)
 
       const s = useAppStore.getState()
       s.clearRadioSession()
@@ -171,7 +218,7 @@ export function useRadio() {
     // Update re-seed base to the played track
     if (track.youtubeId) {
       reseedIdRef.current = track.youtubeId
-      pendingIdsRef.current = [] // force fresh mix fetch on next download
+      pendingRef.current = [] // force fresh mix fetch on next download
     }
     void playerOrchestrator.playFromQueue(track, allRadioTracks)
   }, [])
@@ -180,8 +227,9 @@ export function useRadio() {
     window.radioAPI.cancel()
     isDownloadingRef.current = false
     setIsDownloading(false)
-    pendingIdsRef.current = []
+    pendingRef.current = []
     downloadedYtIdsRef.current = []
+    recentUploadersRef.current = []
     reseedIdRef.current = null
     useAppStore.getState().clearRadioSession()
   }, [])
@@ -190,10 +238,21 @@ export function useRadio() {
     window.radioAPI.cancel()
     isDownloadingRef.current = false
     setIsDownloading(false)
-    pendingIdsRef.current = []
+    pendingRef.current = []
     downloadedYtIdsRef.current = []
+    recentUploadersRef.current = []
     reseedIdRef.current = null
     useAppStore.getState().clearRadioSession()
+  }, [])
+
+  /** Remove a single upcoming track from the radio queue without deleting file. */
+  const removeFromRadioQueue = useCallback(async (trackId: string) => {
+    await playerOrchestrator.removeTrackFromQueue(trackId)
+    // keep library + radioDownloadedTrackIds (file stays on disk and in downloads view)
+    const s = useAppStore.getState()
+    // remove from current session view only
+    const nextSession = s.radioSessionTrackIds.filter((id) => id !== trackId)
+    useAppStore.setState({ radioSessionTrackIds: nextSession })
   }, [])
 
   const radioActive = useAppStore((s) => s.radioActive)
@@ -210,5 +269,6 @@ export function useRadio() {
     playRadioTrack,
     stopRadio,
     refreshRadio,
+    removeFromRadioQueue,
   }
 }

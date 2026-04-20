@@ -104,6 +104,35 @@ type Translations = {
   installAndRestart: string
   of: string
   queueCounter: (current: number, total: number) => string
+  // Radio
+  radio: string
+  radioActive: string
+  radioDownloads: string
+  radioDownloadsTitle: string
+  radioViewDownloadsTitle: string
+  radioNewSession: string
+  radioStop: string
+  radioStopTitle: string
+  radioSelectSeedHint: string
+  radioSearchingLong: string
+  radioSearchingShort: string
+  radioNoLibrary: string
+  radioDownloadingNext: string
+  radioSeedLabel: string
+  radioRemoveFromQueue: string
+  radioDeleteTrack: string
+  radioDownloadsEmpty: string
+  radioBack: string
+  radioDeleteAll: string
+  radioDeleteAllTitle: string
+  radioDeleteAllMessage: (n: number) => string
+  radioDeleteAllConfirmButton: string
+  sortMostRecent: string
+  sortOldest: string
+  sortTitle: string
+  sortArtist: string
+  yesLabel: string
+  noLabel: string
 }
 
 const es: Translations = {
@@ -210,6 +239,35 @@ const es: Translations = {
   installAndRestart: 'Instalar y reiniciar',
   of: 'de',
   queueCounter: (current, total) => `${current} de ${total}`,
+  radio: 'Radio',
+  radioActive: 'Activa',
+  radioDownloads: 'Descargas',
+  radioDownloadsTitle: 'Descargas de la radio',
+  radioViewDownloadsTitle: 'Ver descargas de la radio',
+  radioNewSession: 'Nueva sesión',
+  radioStop: 'Detener',
+  radioStopTitle: 'Detener radio',
+  radioSelectSeedHint: 'Selecciona una canción para iniciar la radio',
+  radioSearchingLong: 'Buscando canciones similares en YouTube…',
+  radioSearchingShort: 'Buscando canciones similares…',
+  radioNoLibrary: 'No hay canciones en la biblioteca.',
+  radioDownloadingNext: 'Descargando próxima canción…',
+  radioSeedLabel: 'seed',
+  radioRemoveFromQueue: 'Quitar de la cola de la radio',
+  radioDeleteTrack: 'Eliminar canción',
+  radioDownloadsEmpty: 'Aún no hay canciones descargadas por la radio.',
+  radioBack: 'Radio',
+  radioDeleteAll: 'Borrar todas',
+  radioDeleteAllTitle: 'Borrar todas las descargas de la radio',
+  radioDeleteAllMessage: (n) =>
+    `Se eliminarán ${n} ${n === 1 ? 'canción' : 'canciones'} de tu biblioteca y sus archivos del disco. Esta acción no se puede deshacer.`,
+  radioDeleteAllConfirmButton: 'Sí, borrar todas',
+  sortMostRecent: 'Más recientes',
+  sortOldest: 'Más antiguas',
+  sortTitle: 'Título',
+  sortArtist: 'Artista',
+  yesLabel: 'Sí',
+  noLabel: 'No',
 }
 
 const en: Translations = {
@@ -316,6 +374,35 @@ const en: Translations = {
   installAndRestart: 'Install and restart',
   of: 'of',
   queueCounter: (current, total) => `${current} of ${total}`,
+  radio: 'Radio',
+  radioActive: 'Active',
+  radioDownloads: 'Downloads',
+  radioDownloadsTitle: 'Radio downloads',
+  radioViewDownloadsTitle: 'View radio downloads',
+  radioNewSession: 'New session',
+  radioStop: 'Stop',
+  radioStopTitle: 'Stop radio',
+  radioSelectSeedHint: 'Pick a song to start the radio',
+  radioSearchingLong: 'Looking for similar songs on YouTube…',
+  radioSearchingShort: 'Looking for similar songs…',
+  radioNoLibrary: 'No songs in library.',
+  radioDownloadingNext: 'Downloading next song…',
+  radioSeedLabel: 'seed',
+  radioRemoveFromQueue: 'Remove from radio queue',
+  radioDeleteTrack: 'Delete song',
+  radioDownloadsEmpty: 'No radio downloads yet.',
+  radioBack: 'Radio',
+  radioDeleteAll: 'Delete all',
+  radioDeleteAllTitle: 'Delete all radio downloads',
+  radioDeleteAllMessage: (n) =>
+    `${n} ${n === 1 ? 'song' : 'songs'} will be removed from your library and their files deleted from disk. This action cannot be undone.`,
+  radioDeleteAllConfirmButton: 'Yes, delete all',
+  sortMostRecent: 'Most recent',
+  sortOldest: 'Oldest',
+  sortTitle: 'Title',
+  sortArtist: 'Artist',
+  yesLabel: 'Yes',
+  noLabel: 'No',
 }
 
 export const translations: Record<Language, Translations> = { es, en }

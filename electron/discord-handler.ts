@@ -12,6 +12,7 @@ const CLIENT_ID = '1493818879246336100'
 export interface DiscordTrack {
   title: string
   artist?: string
+  album?: string
   progressMs: number
   durationMs: number
   youtubeId?: string
@@ -113,18 +114,26 @@ async function applyActivity(track: DiscordTrack | null, playing: boolean): Prom
       : undefined
 
     const artist = track.artist || 'Unknown Artist'
-    const state = playing ? artist : `⏸  ${timeText}  —  ${artist}`
+    const state = playing ? artist : '⏸ Pausado'
 
+    const now = Date.now()
+    const position = track.progressMs / 1000
+    const duration = track.durationMs / 1000
     await rpc.user?.setActivity({
+      type: 2,
       details: trunc(track.title),
       state: trunc(state),
-      startTimestamp: playing
-        ? new Date(Date.now() - track.progressMs)
-        : undefined,
+      startTimestamp: playing ? new Date(now - position * 1000) : undefined,
+      endTimestamp: playing ? new Date(now + (duration - position) * 1000) : undefined,
       largeImageKey: thumbnailUrl ?? 'lumen',
-      largeImageText: track.title,
+      largeImageText: track.album && track.album.toLowerCase() !== (track.artist ?? '').toLowerCase()
+        ? trunc(track.album)
+        : undefined,
       smallImageKey: playing ? 'playing' : 'paused',
       smallImageText: playing ? 'Playing' : 'Paused',
+      buttons: [
+        { label: 'Download Lumen', url: 'https://lumenmusic.onrender.com/' },
+      ],
       instance: false,
     })
     console.log('[discord] activity set:', track.title, playing ? '▶' : '⏸')

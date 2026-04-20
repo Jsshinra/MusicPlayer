@@ -49,6 +49,8 @@ interface AppState {
   radioActive: boolean;
   radioSeedTrackId: string | null;
   radioSessionTrackIds: string[];
+  /** IDs of library tracks that were downloaded via radio (across all sessions, persisted). */
+  radioDownloadedTrackIds: string[];
 
   setSource: (source: SourceType) => void;
   setPlaybackState: (state: PlaybackState) => void;
@@ -86,6 +88,9 @@ interface AppState {
   setRadioSeedTrackId: (id: string | null) => void;
   appendRadioSessionTrack: (id: string) => void;
   clearRadioSession: () => void;
+  appendRadioDownloadedTrack: (id: string) => void;
+  removeRadioDownloadedTracks: (ids: string[]) => void;
+  clearRadioDownloaded: () => void;
 }
  
 export const useAppStore = create<AppState>()(
@@ -119,6 +124,7 @@ export const useAppStore = create<AppState>()(
       radioActive: false,
       radioSeedTrackId: null,
       radioSessionTrackIds: [],
+      radioDownloadedTrackIds: [],
  
       setSource: (source) => set({ source }),
       setPlaybackState: (playbackState) => set({ playbackState }),
@@ -131,6 +137,8 @@ export const useAppStore = create<AppState>()(
             libraryTracks: state.libraryTracks.filter((t) => !removed.has(t.id)),
             recentTracks:  state.recentTracks.filter((t)  => !removed.has(t.id)),
             queue:         state.queue.filter((t)         => !removed.has(t.id)),
+            radioSessionTrackIds:    state.radioSessionTrackIds.filter((id) => !removed.has(id)),
+            radioDownloadedTrackIds: state.radioDownloadedTrackIds.filter((id) => !removed.has(id)),
             currentTrack:  state.currentTrack && removed.has(state.currentTrack.id)
               ? null
               : state.currentTrack,
@@ -212,6 +220,16 @@ export const useAppStore = create<AppState>()(
       appendRadioSessionTrack: (id) =>
         set((s) => ({ radioSessionTrackIds: [...s.radioSessionTrackIds, id] })),
       clearRadioSession: () => set({ radioSessionTrackIds: [], radioActive: false, radioSeedTrackId: null }),
+      appendRadioDownloadedTrack: (id) =>
+        set((s) => (s.radioDownloadedTrackIds.includes(id)
+          ? {}
+          : { radioDownloadedTrackIds: [...s.radioDownloadedTrackIds, id] })),
+      removeRadioDownloadedTracks: (ids) =>
+        set((s) => {
+          const toRemove = new Set(ids)
+          return { radioDownloadedTrackIds: s.radioDownloadedTrackIds.filter((id) => !toRemove.has(id)) }
+        }),
+      clearRadioDownloaded: () => set({ radioDownloadedTrackIds: [] }),
     }),
     {
       name: "music-player-store",
@@ -266,6 +284,7 @@ export const useAppStore = create<AppState>()(
           radioActive: state.radioActive,
           radioSeedTrackId: state.radioSeedTrackId,
           radioSessionTrackIds: state.radioSessionTrackIds,
+          radioDownloadedTrackIds: state.radioDownloadedTrackIds,
           appLanguage: state.appLanguage,
         };
       },

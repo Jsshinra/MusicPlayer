@@ -22,7 +22,13 @@ export function cancelRadio(): void {
   }
 }
 
-export function getRadioMixIds(seedId: string, limit = 15): Promise<string[]> {
+export interface RadioMixEntry {
+  id: string
+  title: string
+  uploader: string
+}
+
+export function getRadioMixIds(seedId: string, limit = 25): Promise<RadioMixEntry[]> {
   return new Promise((resolve) => {
     const url = `https://www.youtube.com/watch?v=${seedId}&list=RD${seedId}`
     const proc = spawn(getYtdlpPath(), [
@@ -41,7 +47,14 @@ export function getRadioMixIds(seedId: string, limit = 15): Promise<string[]> {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const entries: any[] = JSON.parse(stdout.trim()).entries ?? []
-        resolve(entries.map((e) => e.id as string).filter(Boolean))
+        resolve(entries
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .map((e: any) => ({
+            id: String(e.id ?? ''),
+            title: String(e.title ?? ''),
+            uploader: String(e.uploader ?? e.channel ?? ''),
+          }))
+          .filter((e) => e.id))
       } catch { resolve([]) }
     })
     proc.on('error', () => resolve([]))
