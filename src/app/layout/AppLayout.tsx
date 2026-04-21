@@ -315,7 +315,7 @@ export default function AppLayout() {
         void playerOrchestrator.previous()
       } else if (c.type === 'seek') {
         void playerOrchestrator.seek(c.value)
-      } else if (c.type === 'close') {
+      } else if (c.type === 'close' || c.type === 'show-main') {
         setIsMiniPlayerOpen(false)
       }
     })

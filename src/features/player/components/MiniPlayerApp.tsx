@@ -40,6 +40,15 @@ function IconClose() {
   );
 }
 
+function IconOpenMain() {
+  return (
+    <svg width="11" height="11" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M1.5 1h13a.5.5 0 0 1 .5.5v13a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5v-13a.5.5 0 0 1 .5-.5zM2 2v12h12V2H2z"/>
+      <path d="M4 5.5A.5.5 0 0 1 4.5 5h7a.5.5 0 0 1 0 1h-7A.5.5 0 0 1 4 5.5z"/>
+    </svg>
+  );
+}
+
 const nodrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties;
 const drag   = { WebkitAppRegion: 'drag'    } as React.CSSProperties;
 
@@ -151,8 +160,18 @@ export function MiniPlayerApp() {
 
           <button
             type="button"
-            onClick={() => send({ type: 'close' })}
+            title="Abrir app principal"
+            onClick={() => send({ type: 'show-main' })}
             className="flex h-6 w-6 ml-1 items-center justify-center rounded-lg text-zinc-600 hover:text-zinc-300 transition-colors"
+          >
+            <IconOpenMain />
+          </button>
+
+          <button
+            type="button"
+            title="Cerrar"
+            onClick={() => send({ type: 'close' })}
+            className="flex h-6 w-6 items-center justify-center rounded-lg text-zinc-600 hover:text-zinc-300 transition-colors"
           >
             <IconClose />
           </button>

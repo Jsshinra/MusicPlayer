@@ -90,6 +90,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const uiDensity           = useAppStore((s) => s.uiDensity)
   const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
   const crossfadeDuration   = useAppStore((s) => s.crossfadeDuration)
+  const showAlbumCovers     = useAppStore((s) => s.showAlbumCovers)
   const appLanguage         = useAppStore((s) => s.appLanguage)
 
   const setVoiceSearchEnabled = useAppStore((s) => s.setVoiceSearchEnabled)
@@ -101,6 +102,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const setUiDensity          = useAppStore((s) => s.setUiDensity)
   const setDiscordRpcEnabled  = useAppStore((s) => s.setDiscordRpcEnabled)
   const setCrossfadeDuration  = useAppStore((s) => s.setCrossfadeDuration)
+  const setShowAlbumCovers    = useAppStore((s) => s.setShowAlbumCovers)
   const setAppLanguage        = useAppStore((s) => s.setAppLanguage)
 
   const [capturing, setCapturing] = useState(false)
@@ -396,6 +398,30 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Album covers */}
+            <div className="flex items-center justify-between px-5 py-4">
+              <div>
+                <p className="text-sm text-zinc-200">{t.showAlbumCovers}</p>
+                <p className="text-xs text-zinc-600 mt-0.5">{t.showAlbumCoversDescription}</p>
+              </div>
+              <button
+                role="switch"
+                aria-checked={showAlbumCovers}
+                onClick={() => setShowAlbumCovers(!showAlbumCovers)}
+                className={[
+                  "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+                  showAlbumCovers ? "bg-white" : "bg-zinc-700",
+                ].join(" ")}
+              >
+                <span
+                  className={[
+                    "inline-block h-3.5 w-3.5 rounded-full bg-black transition-transform shadow",
+                    showAlbumCovers ? "translate-x-4" : "translate-x-1",
+                  ].join(" ")}
+                />
+              </button>
             </div>
           </div>
         )}

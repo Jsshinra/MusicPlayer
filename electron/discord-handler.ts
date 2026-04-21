@@ -126,9 +126,6 @@ async function applyActivity(track: DiscordTrack | null, playing: boolean): Prom
       startTimestamp: playing ? new Date(now - position * 1000) : undefined,
       endTimestamp: playing ? new Date(now + (duration - position) * 1000) : undefined,
       largeImageKey: thumbnailUrl ?? 'lumen',
-      largeImageText: track.album && track.album.toLowerCase() !== (track.artist ?? '').toLowerCase()
-        ? trunc(track.album)
-        : undefined,
       smallImageKey: playing ? 'playing' : 'paused',
       smallImageText: playing ? 'Playing' : 'Paused',
       buttons: [

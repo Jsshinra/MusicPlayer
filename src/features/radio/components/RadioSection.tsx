@@ -84,6 +84,7 @@ function TrackRow({
   isPlaying,
   isSeed,
   canRemoveFromQueue,
+  showCovers,
   seedLabel,
   removeFromQueueTitle,
   deleteTitle,
@@ -96,6 +97,7 @@ function TrackRow({
   isPlaying: boolean
   isSeed: boolean
   canRemoveFromQueue: boolean
+  showCovers: boolean
   seedLabel: string
   removeFromQueueTitle: string
   deleteTitle: string
@@ -124,17 +126,19 @@ function TrackRow({
       </div>
 
       {/* Artwork */}
-      <div className="h-9 w-9 shrink-0 rounded overflow-hidden bg-zinc-800 flex items-center justify-center">
-        {track.artworkUrl ? (
-          <img src={track.artworkUrl} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" className="text-zinc-600">
-            <path d="M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13c0-1.104 1.12-2 2.5-2s2.5.896 2.5 2zm9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2 1.12-2 2.5-2 2.5.895 2.5 2z" />
-            <path fillRule="evenodd" d="M14 11V2h1v9h-1zM6 3v10H5V3h1z" />
-            <path d="M5 2.905a1 1 0 0 1 .9-.995l8-.8a1 1 0 0 1 1.1.995V3L5 4V2.905z" />
-          </svg>
-        )}
-      </div>
+      {showCovers && (
+        <div className="h-9 w-9 shrink-0 rounded overflow-hidden bg-zinc-800 flex items-center justify-center">
+          {track.artworkUrl ? (
+            <img src={track.artworkUrl} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" className="text-zinc-600">
+              <path d="M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13c0-1.104 1.12-2 2.5-2s2.5.896 2.5 2zm9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2 1.12-2 2.5-2 2.5.895 2.5 2z" />
+              <path fillRule="evenodd" d="M14 11V2h1v9h-1zM6 3v10H5V3h1z" />
+              <path d="M5 2.905a1 1 0 0 1 .9-.995l8-.8a1 1 0 0 1 1.1.995V3L5 4V2.905z" />
+            </svg>
+          )}
+        </div>
+      )}
 
       {/* Info */}
       <div className="min-w-0 flex-1">
@@ -183,6 +187,7 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
   const t = useTranslation()
   const libraryTracks = useAppStore((s) => s.libraryTracks)
   const currentTrack = useAppStore((s) => s.currentTrack)
+  const showAlbumCovers = useAppStore((s) => s.showAlbumCovers)
 
   if (radioActive) {
     const seedTrack = libraryTracks.find((t) => t.id === radioSeedTrackId) ?? null
@@ -247,6 +252,7 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
               isPlaying={currentTrack?.id === seedTrack.id}
               isSeed
               canRemoveFromQueue={false}
+              showCovers={showAlbumCovers}
               seedLabel={t.radioSeedLabel}
               removeFromQueueTitle={t.radioRemoveFromQueue}
               deleteTitle={t.radioDeleteTrack}
@@ -264,6 +270,7 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
                 isPlaying={isCurrent}
                 isSeed={false}
                 canRemoveFromQueue={!isCurrent}
+                showCovers={showAlbumCovers}
                 seedLabel={t.radioSeedLabel}
                 removeFromQueueTitle={t.radioRemoveFromQueue}
                 deleteTitle={t.radioDeleteTrack}
@@ -357,17 +364,19 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
                   </span>
                 </div>
 
-                <div className="h-9 w-9 shrink-0 rounded overflow-hidden bg-zinc-800 flex items-center justify-center">
-                  {artworkUrl ? (
-                    <img src={artworkUrl} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" className="text-zinc-600">
-                      <path d="M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13c0-1.104 1.12-2 2.5-2s2.5.896 2.5 2zm9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2 1.12-2 2.5-2 2.5.895 2.5 2z" />
-                      <path fillRule="evenodd" d="M14 11V2h1v9h-1zM6 3v10H5V3h1z" />
-                      <path d="M5 2.905a1 1 0 0 1 .9-.995l8-.8a1 1 0 0 1 1.1.995V3L5 4V2.905z" />
-                    </svg>
-                  )}
-                </div>
+                {showAlbumCovers && (
+                  <div className="h-9 w-9 shrink-0 rounded overflow-hidden bg-zinc-800 flex items-center justify-center">
+                    {artworkUrl ? (
+                      <img src={artworkUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" className="text-zinc-600">
+                        <path d="M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13c0-1.104 1.12-2 2.5-2s2.5.896 2.5 2zm9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2 1.12-2 2.5-2 2.5.895 2.5 2z" />
+                        <path fillRule="evenodd" d="M14 11V2h1v9h-1zM6 3v10H5V3h1z" />
+                        <path d="M5 2.905a1 1 0 0 1 .9-.995l8-.8a1 1 0 0 1 1.1.995V3L5 4V2.905z" />
+                      </svg>
+                    )}
+                  </div>
+                )}
 
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-zinc-200 leading-tight">

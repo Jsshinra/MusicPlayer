@@ -194,15 +194,20 @@ function createMiniWindow() {
 
   miniWin.on('closed', () => {
     miniWin = null
+    win?.show()
     win?.webContents.send('mini-player:closed')
   })
 }
 
-ipcMain.on('mini-player:open', () => createMiniWindow())
+ipcMain.on('mini-player:open', () => {
+  createMiniWindow()
+  win?.hide()
+})
 
 ipcMain.on('mini-player:close', () => {
   miniWin?.close()
   miniWin = null
+  win?.show()
 })
 
 ipcMain.on('mini-player:state', (_e, state: unknown) => {
@@ -212,6 +217,10 @@ ipcMain.on('mini-player:state', (_e, state: unknown) => {
 })
 
 ipcMain.on('mini-player:command', (_e, cmd: unknown) => {
+  if ((cmd as { type: string }).type === 'show-main') {
+    miniWin?.close()
+    return
+  }
   win?.webContents.send('mini-player:command', cmd)
 })
 
@@ -284,9 +293,7 @@ ipcMain.handle('download:search', (_e, { query, count }: { query: string; count:
   searchYoutube(query, count)
 )
 
-ipcMain.handle('download:get-music-dir', () =>
-  join(app.getPath('music'), 'MusicApp')
-)
+ipcMain.handle('download:get-music-dir', () => getMusicAppDir())
 
 ipcMain.on('download:start', async (_event, { url, outputDir }: { url: string; outputDir: string }) => {
   if (!win) return

@@ -44,6 +44,7 @@ interface AppState {
   uiDensity: 'compact' | 'normal';
   discordRpcEnabled: boolean;
   crossfadeDuration: number;
+  showAlbumCovers: boolean;
   appLanguage: Language;
   // Radio — not persisted
   radioActive: boolean;
@@ -83,6 +84,7 @@ interface AppState {
   setUiDensity: (density: 'compact' | 'normal') => void;
   setDiscordRpcEnabled: (enabled: boolean) => void;
   setCrossfadeDuration: (v: number) => void;
+  setShowAlbumCovers: (v: boolean) => void;
   setAppLanguage: (lang: Language) => void;
   setRadioActive: (active: boolean) => void;
   setRadioSeedTrackId: (id: string | null) => void;
@@ -120,6 +122,7 @@ export const useAppStore = create<AppState>()(
       uiDensity: 'normal' as const,
       discordRpcEnabled: true,
       crossfadeDuration: 0,
+      showAlbumCovers: true,
       appLanguage: 'es' as Language,
       radioActive: false,
       radioSeedTrackId: null,
@@ -214,6 +217,7 @@ export const useAppStore = create<AppState>()(
       setUiDensity: (uiDensity) => set({ uiDensity }),
       setDiscordRpcEnabled: (discordRpcEnabled) => set({ discordRpcEnabled }),
       setCrossfadeDuration: (crossfadeDuration) => set({ crossfadeDuration }),
+      setShowAlbumCovers: (showAlbumCovers) => set({ showAlbumCovers }),
       setAppLanguage: (appLanguage) => set({ appLanguage }),
       setRadioActive: (radioActive) => set({ radioActive }),
       setRadioSeedTrackId: (radioSeedTrackId) => set({ radioSeedTrackId }),
@@ -281,6 +285,7 @@ export const useAppStore = create<AppState>()(
           uiDensity: state.uiDensity,
           discordRpcEnabled: state.discordRpcEnabled,
           crossfadeDuration: state.crossfadeDuration,
+          showAlbumCovers: state.showAlbumCovers,
           radioActive: state.radioActive,
           radioSeedTrackId: state.radioSeedTrackId,
           radioSessionTrackIds: state.radioSessionTrackIds,

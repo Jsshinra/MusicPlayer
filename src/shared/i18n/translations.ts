@@ -84,6 +84,8 @@ type Translations = {
   densityDescription: string
   normalDensity: string
   compactDensity: string
+  showAlbumCovers: string
+  showAlbumCoversDescription: string
   crossfade: string
   crossfadeDescription: string
   musicFolder: string
@@ -219,6 +221,8 @@ const es: Translations = {
   densityDescription: 'Espaciado entre canciones en la biblioteca',
   normalDensity: 'Normal',
   compactDensity: 'Compacto',
+  showAlbumCovers: 'Portadas de álbum',
+  showAlbumCoversDescription: 'Muestra las portadas en la biblioteca y en la radio',
   crossfade: 'Crossfade',
   crossfadeDescription: 'Transición suave entre canciones',
   musicFolder: 'Carpeta de música',
@@ -354,6 +358,8 @@ const en: Translations = {
   densityDescription: 'Spacing between songs in the library',
   normalDensity: 'Normal',
   compactDensity: 'Compact',
+  showAlbumCovers: 'Album covers',
+  showAlbumCoversDescription: 'Show album artwork in the library and radio',
   crossfade: 'Crossfade',
   crossfadeDescription: 'Smooth transition between songs',
   musicFolder: 'Music folder',

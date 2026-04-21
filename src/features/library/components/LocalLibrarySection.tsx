@@ -127,6 +127,7 @@ interface TrackRowProps {
   isCurrentTrack: boolean;
   playbackState: string;
   compact: boolean;
+  showCovers: boolean;
   unknownArtist: string;
   onPlay: (track: Track) => void;
   onRemove: (track: Track) => void;
@@ -140,6 +141,7 @@ function TrackRow({
   isCurrentTrack,
   playbackState,
   compact,
+  showCovers,
   unknownArtist,
   onPlay,
   onRemove,
@@ -181,6 +183,21 @@ function TrackRow({
             </>
           )}
         </button>
+
+        {/* Album cover */}
+        {showCovers && (
+          <div className="h-8 w-8 shrink-0 rounded overflow-hidden bg-zinc-800 flex items-center justify-center">
+            {track.artworkUrl ? (
+              <img src={track.artworkUrl} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" className="text-zinc-600">
+                <path d="M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13c0-1.104 1.12-2 2.5-2s2.5.896 2.5 2zm9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2 1.12-2 2.5-2 2.5.895 2.5 2z" />
+                <path fillRule="evenodd" d="M14 11V2h1v9h-1zM6 3v10H5V3h1z" />
+                <path d="M5 2.905a1 1 0 0 1 .9-.995l8-.8a1 1 0 0 1 1.1.995V3L5 4V2.905z" />
+              </svg>
+            )}
+          </div>
+        )}
 
         {/* Main click area */}
         <button
@@ -288,6 +305,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
   const currentTrack = useAppStore((s) => s.currentTrack);
   const playbackState = useAppStore((s) => s.playbackState);
   const uiDensity = useAppStore((s) => s.uiDensity);
+  const showAlbumCovers = useAppStore((s) => s.showAlbumCovers);
   const appendToQueue = useAppStore((s) => s.appendToQueue);
   const { tracks, pickAndImport, importDroppedFiles, playTrackFromLibrary, removeTrackFromLibrary } =
     useLocalLibrary();
@@ -514,6 +532,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                 isCurrentTrack={currentTrack?.id === track.id}
                 playbackState={playbackState}
                 compact={uiDensity === "compact"}
+                showCovers={showAlbumCovers}
                 unknownArtist={t.unknownArtist}
                 onPlay={(tr) => void playTrackFromLibrary(tr)}
                 onRemove={(tr) => { void removeTrackFromLibrary(tr); showToast(t.removedFromLibrary(tr.title)); }}
@@ -582,6 +601,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                   isCurrentTrack={currentTrack?.id === track.id}
                   playbackState={playbackState}
                   compact={uiDensity === "compact"}
+                  showCovers={showAlbumCovers}
                   unknownArtist={t.unknownArtist}
                   onPlay={(tr) => void playTrackFromLibrary(tr)}
                   onRemove={(tr) => { void removeTrackFromLibrary(tr); showToast(t.removedFromLibrary(tr.title)); }}

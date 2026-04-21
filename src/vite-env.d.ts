@@ -47,6 +47,7 @@ type MiniPlayerCommand =
   | { type: 'prev' }
   | { type: 'seek'; value: number }
   | { type: 'close' }
+  | { type: 'show-main' }
 
 interface Window {
   miniPlayerAPI: {
