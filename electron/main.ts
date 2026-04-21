@@ -7,6 +7,7 @@ import {
   cancelDownload,
   checkDependencies,
   searchYoutube,
+  searchYoutubePlaylists,
   startSpotifyDownload,
 } from './downloader'
 import { startMixDownload, cancelMix } from './mix-handler'
@@ -291,6 +292,10 @@ ipcMain.handle('download:check-deps', () => checkDependencies())
 
 ipcMain.handle('download:search', (_e, { query, count }: { query: string; count: number }) =>
   searchYoutube(query, count)
+)
+
+ipcMain.handle('download:search-playlists', (_e, { query, count }: { query: string; count: number }) =>
+  searchYoutubePlaylists(query, count)
 )
 
 ipcMain.handle('download:get-music-dir', () => getMusicAppDir())

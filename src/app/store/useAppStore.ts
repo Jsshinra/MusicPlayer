@@ -26,6 +26,7 @@ interface AppState {
   libraryTracks: Track[];
   queue: Track[];
   currentQueueIndex: number;
+  shuffleOrder: number[];
   progressMs: number;
   durationMs: number;
   volume: number;
@@ -61,6 +62,7 @@ interface AppState {
   removeLibraryTracks: (ids: string[]) => void;
   setQueue: (queue: Track[]) => void;
   appendToQueue: (track: Track) => void;
+  setShuffleOrder: (order: number[]) => void;
   setCurrentQueueIndex: (index: number) => void;
   setProgressMs: (progressMs: number) => void;
   setDurationMs: (durationMs: number) => void;
@@ -104,6 +106,7 @@ export const useAppStore = create<AppState>()(
       libraryTracks: [],
       queue: [],
       currentQueueIndex: -1,
+      shuffleOrder: [],
       progressMs: 0,
       durationMs: 0,
       volume: 100,
@@ -162,8 +165,20 @@ export const useAppStore = create<AppState>()(
         }),
       setQueue: (queue) => set({ queue }),
       appendToQueue: (track) =>
-        set((state) => ({ queue: [...state.queue, track] })),
+        set((state) => {
+          const newIndex = state.queue.length;
+          let newShuffleOrder = state.shuffleOrder;
+          if (state.shuffleEnabled) {
+            // Insert the new track at a random position in the remaining shuffle order
+            const order = [...state.shuffleOrder];
+            const insertAt = Math.floor(Math.random() * (order.length + 1));
+            order.splice(insertAt, 0, newIndex);
+            newShuffleOrder = order;
+          }
+          return { queue: [...state.queue, track], shuffleOrder: newShuffleOrder };
+        }),
       setCurrentQueueIndex: (currentQueueIndex) => set({ currentQueueIndex }),
+      setShuffleOrder: (shuffleOrder) => set({ shuffleOrder }),
       setProgressMs: (progressMs) => set({ progressMs }),
       setDurationMs: (durationMs) => set({ durationMs }),
       setVolume: (volume) => set({ volume }),
@@ -182,7 +197,17 @@ export const useAppStore = create<AppState>()(
 
       setSearchQuery: (searchQuery) => set({ searchQuery }),
 
-      setShuffleEnabled: (shuffleEnabled) => set({ shuffleEnabled }),
+      setShuffleEnabled: (shuffleEnabled) => set((state) => {
+        if (!shuffleEnabled) return { shuffleEnabled, shuffleOrder: [] }
+        const remaining = state.queue
+          .map((_, i) => i)
+          .filter((i) => i > state.currentQueueIndex)
+        for (let i = remaining.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1))
+          ;[remaining[i], remaining[j]] = [remaining[j], remaining[i]]
+        }
+        return { shuffleEnabled, shuffleOrder: remaining }
+      }),
       setRepeatMode: (repeatMode) => set({ repeatMode }),
 
       createPlaylist: (name, trackIds, coverPath, id) =>

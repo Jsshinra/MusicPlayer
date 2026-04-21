@@ -6,6 +6,7 @@ import { LocalLibrarySection } from "../../features/library/components/LocalLibr
 import { RecentTracksSection } from "../../features/library/components/RecentTracksSection";
 import { QueueSection } from "../../features/library/components/QueueSection";
 import { YoutubeDownloader } from "../../features/downloader/components/YoutubeDownloader";
+import { YoutubeBuscador } from "../../features/downloader/components/YoutubeBuscador";
 import { SpotifyDownloader } from "../../features/downloader/components/SpotifyDownloader";
 import { PlaylistDetailView } from "../../features/playlists/components/PlaylistDetailView";
 import { CreatePlaylistModal } from "../../features/playlists/components/CreatePlaylistModal";
@@ -22,7 +23,7 @@ import { useAppStore } from "../store/useAppStore";
 import { useVoiceSearch } from "../../features/voice/hooks/useVoiceSearch";
 import { playerOrchestrator } from "../../core/player/player-orchestrator";
 
-export type ActiveView = "library" | "recents" | "queue" | "download" | "spotify-download" | "playlist-detail" | "settings" | "radio" | "radio-downloads";
+export type ActiveView = "library" | "recents" | "queue" | "search" | "download" | "spotify-download" | "playlist-detail" | "settings" | "radio" | "radio-downloads";
 
 export default function AppLayout() {
   const t = useTranslation();
@@ -366,6 +367,9 @@ export default function AppLayout() {
             />
           )}
           {/* Always mounted so the download:done listener survives view changes */}
+          <div style={{ display: activeView === "search" ? undefined : "none" }}>
+            <YoutubeBuscador />
+          </div>
           <div style={{ display: activeView === "download" ? undefined : "none" }}>
             <YoutubeDownloader />
           </div>

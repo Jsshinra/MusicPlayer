@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { useDepsCheck } from '../hooks/useDepsCheck'
 import { useDownloader } from '../hooks/useDownloader'
 
@@ -37,14 +37,6 @@ function IconInfo() {
   )
 }
 
-function IconSearch() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
-      <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.242 1.656a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z" />
-    </svg>
-  )
-}
-
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
 function isPlaylistUrl(url: string): boolean {
@@ -52,22 +44,6 @@ function isPlaylistUrl(url: string): boolean {
     const u = new URL(url)
     return u.searchParams.has('list') || u.pathname.startsWith('/playlist')
   } catch { return false }
-}
-
-function formatDuration(seconds: number | null): string {
-  if (!seconds) return ''
-  const h = Math.floor(seconds / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  const s = seconds % 60
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
-  return `${m}:${String(s).padStart(2, '0')}`
-}
-
-function formatViews(count: number | null): string {
-  if (!count) return ''
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M views`
-  if (count >= 1_000) return `${Math.floor(count / 1_000)}K views`
-  return `${count} views`
 }
 
 /* ── Sub-components ─────────────────────────────────────────────────────── */
@@ -116,14 +92,14 @@ function PlaylistNotice({ name, onNameChange }: { name: string; onNameChange: (v
       <div className="flex items-start gap-2.5">
         <span className="mt-px shrink-0 text-amber-500/80"><IconInfo /></span>
         <p className="text-xs text-amber-200/70 leading-relaxed">
-          This looks like a playlist link — <span className="font-medium text-amber-200/90">all tracks will be downloaded</span> and grouped into a playlist.
+          Este parece un link de playlist — <span className="font-medium text-amber-200/90">todas las pistas serán descargadas</span> y agrupadas en una playlist.
         </p>
       </div>
       <input
         type="text"
         value={name}
         onChange={(e) => onNameChange(e.currentTarget.value)}
-        placeholder="Playlist name (optional)"
+        placeholder="Nombre de la playlist (opcional)"
         className="w-full rounded-md border border-amber-900/30 bg-amber-950/30 px-3 py-1.5 text-xs text-amber-100/80 placeholder:text-amber-900/60 outline-none focus:border-amber-800/60 transition-colors"
       />
     </div>
@@ -135,8 +111,8 @@ function ProgressCard({ state, onCancel }: {
   onCancel: () => void
 }) {
   const downloadingLabel = state.playlistCount !== undefined
-    ? `Downloading track ${state.playlistIndex ?? '?'} of ${state.playlistCount}…`
-    : 'Downloading…'
+    ? `Descargando pista ${state.playlistIndex ?? '?'} de ${state.playlistCount}…`
+    : 'Descargando…'
 
   if (state.status === 'downloading') return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-5 py-4 space-y-3">
@@ -162,119 +138,14 @@ function ProgressCard({ state, onCancel }: {
   return null
 }
 
-/* ── Search results ─────────────────────────────────────────────────────── */
-
-function SearchResultCard({
-  result,
-  onDownload,
-  onCancel,
-  isDownloading,
-  isThisDownloading,
-  downloadState,
-}: {
-  result: YoutubeSearchResult
-  onDownload: () => void
-  onCancel: () => void
-  isDownloading: boolean
-  isThisDownloading: boolean
-  downloadState: ReturnType<typeof useDownloader>['state']
-}) {
-  return (
-    <div className={[
-      "rounded-xl border bg-zinc-900/40 p-3 transition-colors",
-      isThisDownloading ? "border-zinc-600/60" : "border-zinc-800/60 hover:border-zinc-700/60",
-    ].join(' ')}>
-      <div className="flex items-center gap-3">
-        {/* Thumbnail */}
-        <div className="h-14 w-24 shrink-0 rounded-lg overflow-hidden bg-zinc-800">
-          <img
-            src={result.thumbnail}
-            alt=""
-            className="h-full w-full object-cover"
-            loading="lazy"
-            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
-          />
-        </div>
-
-        {/* Info */}
-        <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-zinc-100 leading-tight line-clamp-2 mb-1">
-            {result.title}
-          </p>
-          <div className="flex items-center gap-2 text-[11px] text-zinc-600">
-            {result.channel && <span className="truncate max-w-[120px]">{result.channel}</span>}
-            {result.channel && (result.duration || result.viewCount) && <span>·</span>}
-            {result.duration != null && <span>{formatDuration(result.duration)}</span>}
-            {result.duration != null && result.viewCount && <span>·</span>}
-            {result.viewCount && <span>{formatViews(result.viewCount)}</span>}
-          </div>
-        </div>
-
-        {/* Action */}
-        {isThisDownloading ? (
-          <button
-            type="button"
-            onClick={onCancel}
-            title="Cancel download"
-            className="shrink-0 flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 hover:border-red-700 hover:text-red-400 transition-colors"
-          >
-            <IconX />
-            <span className="hidden sm:inline">Cancel</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onDownload}
-            disabled={isDownloading}
-            title="Download as MP3"
-            className="shrink-0 flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <IconDownload />
-            <span className="hidden sm:inline">MP3</span>
-          </button>
-        )}
-      </div>
-
-      {/* Inline progress */}
-      {isThisDownloading && downloadState.status === 'downloading' && (
-        <div className="mt-3 space-y-1.5">
-          <div className="relative h-[3px] rounded-full bg-zinc-800 overflow-hidden">
-            <div
-              className="absolute inset-y-0 left-0 rounded-full bg-red-500 transition-all duration-300"
-              style={{ width: `${downloadState.percent}%` }}
-            />
-          </div>
-          <div className="flex justify-between text-[10px] tabular-nums text-zinc-600">
-            <span>{downloadState.percent.toFixed(1)}%{downloadState.speed ? `  ·  ${downloadState.speed}` : ''}</span>
-            {downloadState.eta && <span>ETA {downloadState.eta}</span>}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
 /* ── Main component ─────────────────────────────────────────────────────── */
-
-type Mode = 'url' | 'search'
 
 export function YoutubeDownloader() {
   const { recheck, ...deps } = useDepsCheck()
   const [outputDir, setOutputDir] = useState('')
   const [forceEnabled, setForceEnabled] = useState(false)
-  const [mode, setMode] = useState<Mode>('url')
-
-  // URL mode state
   const [url, setUrl] = useState('')
   const [playlistName, setPlaylistName] = useState('')
-
-  // Search mode state
-  const [query, setQuery] = useState('')
-  const [searching, setSearching] = useState(false)
-  const [results, setResults] = useState<YoutubeSearchResult[]>([])
-  const [searched, setSearched] = useState(false)
-  const [downloadingResultId, setDownloadingResultId] = useState<string | null>(null)
-  const searchAbortRef = useRef(false)
 
   useEffect(() => {
     window.downloadAPI.getMusicDir().then(setOutputDir).catch(() => {})
@@ -282,8 +153,7 @@ export function YoutubeDownloader() {
 
   const { state, start, cancel, reset } = useDownloader(outputDir)
 
-  // ── URL mode ──────────────────────────────────────────────────────────────
-  const handleUrlSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     const trimmed = url.trim()
     if (!trimmed || state.status === 'downloading') return
@@ -295,41 +165,11 @@ export function YoutubeDownloader() {
     setUrl('')
     setPlaylistName('')
   }
+
   const handleReset = () => {
     reset()
     setUrl('')
     setPlaylistName('')
-    setDownloadingResultId(null)
-  }
-
-  // ── Search mode ───────────────────────────────────────────────────────────
-  const handleSearch = async (e: FormEvent) => {
-    e.preventDefault()
-    const q = query.trim()
-    if (!q || searching) return
-
-    searchAbortRef.current = false
-    setSearching(true)
-    setResults([])
-    setSearched(false)
-
-    const res = await window.downloadAPI.search(q, 5)
-
-    if (!searchAbortRef.current) {
-      setResults(res)
-      setSearched(true)
-    }
-    setSearching(false)
-  }
-
-  const handleDownloadResult = (result: YoutubeSearchResult) => {
-    setDownloadingResultId(result.id)
-    start(result.url)
-  }
-
-  const handleCancelResult = () => {
-    cancel()
-    setDownloadingResultId(null)
   }
 
   const isReady = deps.checked && (deps.ytdlp && deps.ffmpeg || forceEnabled)
@@ -344,11 +184,11 @@ export function YoutubeDownloader() {
           <h2 className="text-base font-semibold tracking-tight text-white">YouTube Download</h2>
         </div>
         <p className="text-xs text-zinc-600">
-          Search for a song or paste a YouTube URL to download as MP3.
+          Pega un link de YouTube para descargar como MP3.
         </p>
       </div>
 
-      {!deps.checked && <p className="text-xs text-zinc-600">Setting up tools…</p>}
+      {!deps.checked && <p className="text-xs text-zinc-600">Configurando herramientas…</p>}
 
       {deps.checked && (!deps.ytdlp || !deps.ffmpeg) && !forceEnabled && (
         <MissingDepsBanner
@@ -360,112 +200,33 @@ export function YoutubeDownloader() {
       {isReady && (
         <div className="space-y-4">
 
-          {/* Mode tabs */}
-          <div className="flex rounded-lg border border-zinc-800 bg-zinc-900/60 p-0.5 gap-0.5">
-            {(['url', 'search'] as Mode[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMode(m)}
-                className={[
-                  "flex-1 rounded-md py-1.5 text-xs font-medium transition-colors",
-                  mode === m
-                    ? "bg-zinc-700 text-white"
-                    : "text-zinc-500 hover:text-zinc-300",
-                ].join(' ')}
-              >
-                {m === 'url' ? 'Paste URL' : 'Search'}
+          {/* URL form */}
+          <form onSubmit={handleSubmit} className="flex gap-2">
+            <input
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.currentTarget.value)}
+              placeholder="https://youtube.com/watch?v=…"
+              disabled={state.status === 'downloading'}
+              className="flex-1 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-zinc-600 disabled:opacity-40 transition-colors"
+            />
+            {state.status === 'downloading' ? (
+              <button type="button" onClick={handleCancel}
+                className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white transition-colors">
+                <IconX /> Cancelar
               </button>
-            ))}
-          </div>
+            ) : (
+              <button type="submit" disabled={!url.trim()}
+                className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+                <IconDownload /> Descargar
+              </button>
+            )}
+          </form>
 
-          {/* ── URL mode ── */}
-          {mode === 'url' && (
-            <div className="space-y-4">
-              <form onSubmit={handleUrlSubmit} className="flex gap-2">
-                <input
-                  type="url"
-                  value={url}
-                  onChange={(e) => setUrl(e.currentTarget.value)}
-                  placeholder="https://youtube.com/watch?v=…"
-                  disabled={state.status === 'downloading'}
-                  className="flex-1 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none focus:border-zinc-600 disabled:opacity-40 transition-colors"
-                />
-                {state.status === 'downloading' ? (
-                  <button type="button" onClick={handleCancel}
-                    className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white transition-colors">
-                    <IconX /> Cancel
-                  </button>
-                ) : (
-                  <button type="submit" disabled={!url.trim()}
-                    className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-                    <IconDownload /> Download
-                  </button>
-                )}
-              </form>
-
-              {state.status === 'idle' && isPlaylistUrl(url) && (
-                <PlaylistNotice name={playlistName} onNameChange={setPlaylistName} />
-              )}
-            </div>
+          {state.status === 'idle' && isPlaylistUrl(url) && (
+            <PlaylistNotice name={playlistName} onNameChange={setPlaylistName} />
           )}
 
-          {/* ── Search mode ── */}
-          {mode === 'search' && (
-            <div className="space-y-3">
-              <form onSubmit={handleSearch} className="flex gap-2">
-                <div className="flex-1 flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 focus-within:border-zinc-600 transition-colors">
-                  <span className="shrink-0 text-zinc-600"><IconSearch /></span>
-                  <input
-                    type="text"
-                    value={query}
-                    onChange={(e) => setQuery(e.currentTarget.value)}
-                    placeholder="Artist, song title…"
-                    disabled={state.status === 'downloading'}
-                    className="flex-1 bg-transparent py-2.5 text-sm text-white placeholder:text-zinc-600 outline-none disabled:opacity-40"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  disabled={!query.trim() || searching || state.status === 'downloading'}
-                  className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                >
-                  {searching ? 'Searching…' : 'Search'}
-                </button>
-              </form>
-
-              {/* Results */}
-              {searching && (
-                <div className="flex items-center gap-2 py-4 text-xs text-zinc-600">
-                  <span className="inline-block h-3 w-3 rounded-full border-2 border-zinc-600 border-t-zinc-400 animate-spin" />
-                  Searching YouTube…
-                </div>
-              )}
-
-              {!searching && searched && results.length === 0 && (
-                <p className="py-4 text-xs text-zinc-600 text-center">No results found.</p>
-              )}
-
-              {results.length > 0 && (
-                <ul className="space-y-2">
-                  {results.map((result) => (
-                    <li key={result.id}>
-                      <SearchResultCard
-                        result={result}
-                        onDownload={() => handleDownloadResult(result)}
-                        onCancel={handleCancelResult}
-                        isDownloading={state.status === 'downloading'}
-                        isThisDownloading={downloadingResultId === result.id && state.status === 'downloading'}
-                        downloadState={state}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          {/* Progress — shown in both modes while downloading */}
           <ProgressCard state={state} onCancel={handleCancel} />
 
           {/* Done */}
@@ -473,12 +234,12 @@ export function YoutubeDownloader() {
             <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/30 px-5 py-4 flex items-center justify-between">
               <p className="text-sm text-emerald-400 font-medium">
                 {state.createdPlaylistName
-                  ? `${state.tracksAdded} tracks added · playlist "${state.createdPlaylistName}" created`
-                  : state.tracksAdded > 1 ? `${state.tracksAdded} tracks added to library` : 'Added to library'}
+                  ? `${state.tracksAdded} pistas añadidas · playlist "${state.createdPlaylistName}" creada`
+                  : state.tracksAdded > 1 ? `${state.tracksAdded} canciones añadidas a la biblioteca` : 'Añadido a la biblioteca'}
               </p>
               <button type="button" onClick={handleReset}
                 className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors">
-                Download another
+                Descargar otra
               </button>
             </div>
           )}
@@ -486,18 +247,18 @@ export function YoutubeDownloader() {
           {/* Error */}
           {state.status === 'error' && (
             <div className="rounded-xl border border-red-900/50 bg-red-950/30 px-5 py-4 space-y-2">
-              <p className="text-sm font-medium text-red-400">Download failed</p>
+              <p className="text-sm font-medium text-red-400">Error al descargar</p>
               <p className="text-xs text-zinc-500 break-words">{state.errorMessage}</p>
               <button type="button" onClick={handleReset}
                 className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors">
-                Try again
+                Intentar de nuevo
               </button>
             </div>
           )}
 
           {outputDir && (
             <p className="text-[10px] text-zinc-700">
-              Saving to: <span className="font-mono text-zinc-600">{outputDir}</span>
+              Guardando en: <span className="font-mono text-zinc-600">{outputDir}</span>
             </p>
           )}
 

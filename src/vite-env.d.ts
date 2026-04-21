@@ -30,6 +30,15 @@ interface YoutubeSearchResult {
   viewCount: number | null
 }
 
+interface YoutubePlaylistResult {
+  id: string
+  title: string
+  url: string
+  thumbnail: string
+  trackCount: number | null
+  channel: string
+}
+
 interface MiniPlayerState {
   title: string
   artist: string
@@ -141,6 +150,7 @@ interface Window {
     checkDeps(): Promise<{ ytdlp: boolean; ffmpeg: boolean }>
     getMusicDir(): Promise<string>
     search(query: string, count: number): Promise<YoutubeSearchResult[]>
+    searchPlaylists(query: string, count: number): Promise<YoutubePlaylistResult[]>
     start(url: string, outputDir: string): void
     startSpotify(tracks: SpotifyTrack[], outputDir: string): void
     cancel(): void

@@ -147,7 +147,7 @@ export class PlayerOrchestrator {
     }
 
     const store = useAppStore.getState();
-    const { repeatMode, queue, currentQueueIndex, shuffleEnabled } = store;
+    const { repeatMode, queue, currentQueueIndex, shuffleEnabled, shuffleOrder } = store;
 
     if (repeatMode === "one") {
       // Replay the track at the current queue index
@@ -162,13 +162,12 @@ export class PlayerOrchestrator {
       return;
     }
 
-    // With shuffle on and >1 tracks, there's no real "last" — next() picks a random one.
     const shuffleActive = shuffleEnabled && queue.length > 1;
     const nextIndex = currentQueueIndex + 1;
     const isLastTrack = nextIndex >= queue.length;
 
     if (isLastTrack && repeatMode === "all" && queue.length > 0 && !shuffleActive) {
-      // Loop back to start
+      // Non-shuffle: loop back to start
       this.isAutoplayAdvancing = true;
       try {
         store.setCurrentQueueIndex(0);
@@ -179,7 +178,13 @@ export class PlayerOrchestrator {
       return;
     }
 
+    // Non-shuffle: no more tracks
     if (!shuffleActive && (nextIndex < 0 || isLastTrack)) {
+      return;
+    }
+
+    // Shuffle exhausted with no repeat
+    if (shuffleActive && shuffleOrder.length === 0 && repeatMode !== "all") {
       return;
     }
 
@@ -253,12 +258,22 @@ export class PlayerOrchestrator {
     store.setQueue(normalizedQueue);
     store.setCurrentQueueIndex(queueIndex);
 
+    // Recompute shuffle order for all remaining tracks after the new position
+    if (store.shuffleEnabled && normalizedQueue.length > 1) {
+      const remaining = normalizedQueue.map((_, i) => i).filter((i) => i > queueIndex);
+      for (let i = remaining.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+      }
+      store.setShuffleOrder(remaining);
+    }
+
     await this.play(track);
   }
 
   public async removeTrackFromQueue(trackId: string, queueIndex?: number): Promise<void> {
     const store = useAppStore.getState();
-    const { queue, currentQueueIndex, currentTrack } = store;
+    const { queue, currentQueueIndex, currentTrack, shuffleOrder } = store;
 
     // If a specific index is provided, remove only that slot.
     // Otherwise fall back to the first match (legacy behaviour for removeTrackFromLibrary).
@@ -272,6 +287,16 @@ export class PlayerOrchestrator {
 
     const nextQueue = queue.filter((_, i) => i !== removedIndex);
     store.setQueue(nextQueue);
+
+    // Keep shuffleOrder consistent: drop the removed index and shift down any
+    // index that was after it (since the queue array shrank by one slot).
+    if (shuffleOrder.length > 0) {
+      store.setShuffleOrder(
+        shuffleOrder
+          .filter((i) => i !== removedIndex)
+          .map((i) => (i > removedIndex ? i - 1 : i))
+      );
+    }
 
     if (currentTrack?.id !== trackId || removedIndex !== currentQueueIndex) {
       if (nextQueue.length === 0) {
@@ -327,15 +352,31 @@ export class PlayerOrchestrator {
 
   public async next(): Promise<void> {
     const store = useAppStore.getState();
-    const { queue, currentQueueIndex, shuffleEnabled } = store;
+    const { queue, currentQueueIndex, shuffleEnabled, shuffleOrder, repeatMode } = store;
 
     if (queue.length === 0 || !this.activeSource) return;
 
     let nextIndex: number;
     if (shuffleEnabled && queue.length > 1) {
-      // Pick a random index that is not the current one
-      const candidates = queue.map((_, i) => i).filter((i) => i !== currentQueueIndex);
-      nextIndex = candidates[Math.floor(Math.random() * candidates.length)];
+      // Drop any stale indices that slipped past the removeTrackFromQueue fix
+      const validOrder = shuffleOrder.filter((i) => i >= 0 && i < queue.length);
+      if (validOrder.length !== shuffleOrder.length) store.setShuffleOrder(validOrder);
+
+      if (validOrder.length > 0) {
+        nextIndex = validOrder[0];
+        store.setShuffleOrder(validOrder.slice(1));
+      } else if (repeatMode === "all") {
+        // Regenerate shuffle order for a new loop
+        const allIndices = queue.map((_, i) => i);
+        for (let i = allIndices.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [allIndices[i], allIndices[j]] = [allIndices[j], allIndices[i]];
+        }
+        nextIndex = allIndices[0];
+        store.setShuffleOrder(allIndices.slice(1));
+      } else {
+        return;
+      }
     } else {
       nextIndex = currentQueueIndex + 1;
       if (nextIndex >= queue.length) return;

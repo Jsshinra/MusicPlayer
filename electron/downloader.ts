@@ -126,6 +126,73 @@ export function searchYoutube(query: string, count: number): Promise<YoutubeSear
   })
 }
 
+// ── Playlist search ───────────────────────────────────────────────────────────
+
+export interface YoutubePlaylistResult {
+  id: string
+  title: string
+  url: string
+  thumbnail: string
+  trackCount: number | null
+  channel: string
+}
+
+let activePlaylistSearchProcess: ChildProcess | null = null
+
+export function searchYoutubePlaylists(query: string, count: number): Promise<YoutubePlaylistResult[]> {
+  if (activePlaylistSearchProcess) { activePlaylistSearchProcess.kill(); activePlaylistSearchProcess = null }
+  if (activeSearchProcess) { activeSearchProcess.kill(); activeSearchProcess = null }
+
+  return new Promise((resolve) => {
+    const ytdlp = getYtdlpPath()
+    // sp=EgIQAw%3D%3D is the YouTube filter for Playlists only
+    const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&sp=EgIQAw%3D%3D`
+
+    const proc = spawn(ytdlp, [
+      searchUrl,
+      '--flat-playlist',
+      '--dump-single-json',
+      '--no-warnings',
+      '--playlist-items', `1:${count}`,
+    ], {
+      shell: false,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    })
+
+    activePlaylistSearchProcess = proc
+    let stdout = ''
+
+    proc.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf8') })
+
+    proc.on('close', (code) => {
+      if (activePlaylistSearchProcess === proc) activePlaylistSearchProcess = null
+      if (code !== 0) { resolve([]); return }
+      try {
+        const data = JSON.parse(stdout.trim())
+        const entries: unknown[] = Array.isArray(data.entries) ? data.entries : []
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        resolve(entries.map((e: any): YoutubePlaylistResult => ({
+          id: e.id || '',
+          title: e.title || 'Unknown',
+          url: e.url
+            ? (e.url.startsWith('http') ? e.url : `https://www.youtube.com${e.url}`)
+            : `https://www.youtube.com/playlist?list=${e.id}`,
+          thumbnail: Array.isArray(e.thumbnails) && e.thumbnails.length > 0
+            ? (e.thumbnails[e.thumbnails.length - 1].url || '')
+            : '',
+          trackCount: typeof e.playlist_count === 'number' ? e.playlist_count : null,
+          channel: e.channel || e.uploader || e.uploader_id || '',
+        })))
+      } catch { resolve([]) }
+    })
+
+    proc.on('error', () => {
+      if (activePlaylistSearchProcess === proc) activePlaylistSearchProcess = null
+      resolve([])
+    })
+  })
+}
+
 // ── Downloader ────────────────────────────────────────────────────────────────
 
 export interface DownloadOptions {

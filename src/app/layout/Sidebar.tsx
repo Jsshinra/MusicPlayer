@@ -28,6 +28,14 @@ function IconDownload() {
   );
 }
 
+function IconSearchNav() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.242 1.656a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z" />
+    </svg>
+  );
+}
+
 function IconSpotify() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
@@ -44,14 +52,6 @@ function IconRadio() {
   )
 }
 
-function IconClock() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
-      <path d="M8 3.5a.5.5 0 0 0-1 0V9a.5.5 0 0 0 .252.434l3.5 2a.5.5 0 0 0 .496-.868L8 8.71V3.5z" />
-      <path d="M8 16A8 8 0 1 0 8 0a8 8 0 0 0 0 16zm7-8A7 7 0 1 1 1 8a7 7 0 0 1 14 0z" />
-    </svg>
-  );
-}
 
 function IconLogoMark() {
   return (
@@ -124,7 +124,6 @@ interface SidebarProps {
 
 export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylistSelect, onCreatePlaylist }: SidebarProps) {
   const t = useTranslation();
-  const recentCount = useAppStore((s) => s.recentTracks.length);
   const libraryCount = useAppStore((s) => s.libraryTracks.length);
   const playlists = useAppStore((s) => s.playlists);
 
@@ -177,11 +176,10 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
             onClick={() => onViewChange("radio")}
           />
           <NavItem
-            icon={<IconClock />}
-            label={t.recentlyPlayed}
-            badge={recentCount > 0 ? recentCount : undefined}
-            active={activeView === "recents"}
-            onClick={() => onViewChange("recents")}
+            icon={<IconSearchNav />}
+            label={t.buscador}
+            active={activeView === "search"}
+            onClick={() => onViewChange("search")}
           />
           <NavItem
             icon={<IconDownload />}
@@ -282,7 +280,7 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
           )}
         </div>
         <p className="mt-2 px-3 text-[10px] text-zinc-700 tracking-wide">
-          v1.1.1
+          v1.1.2
         </p>
       </div>
     </aside>

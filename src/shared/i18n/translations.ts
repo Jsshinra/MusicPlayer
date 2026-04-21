@@ -5,6 +5,23 @@ type Translations = {
   library: string
   queue: string
   recentlyPlayed: string
+  buscador: string
+  buscadorDescription: string
+  buscadorSongs: string
+  buscadorAlbums: string
+  buscadorSongPlaceholder: string
+  buscadorPlaylistPlaceholder: string
+  buscadorAlbumPlaceholder: string
+  buscadorSearchButton: string
+  buscadorSearching: string
+  buscadorNoResults: string
+  buscadorDownloadAll: string
+  buscadorNewSearch: string
+  buscadorTracksLabel: (n: number) => string
+  buscadorAddedOne: string
+  buscadorAddedMany: (n: number) => string
+  buscadorAddedPlaylist: (n: number, name: string) => string
+  buscadorError: string
   youtubeDownloader: string
   spotifyDownloader: string
   playlists: string
@@ -142,6 +159,23 @@ const es: Translations = {
   library: 'Biblioteca',
   queue: 'Cola',
   recentlyPlayed: 'Reproducidas recientemente',
+  buscador: 'Buscador',
+  buscadorDescription: 'Busca canciones, playlists o álbumes de YouTube y descárgalos como MP3.',
+  buscadorSongs: 'Canciones',
+  buscadorAlbums: 'Álbumes',
+  buscadorSongPlaceholder: 'Artista, título de canción…',
+  buscadorPlaylistPlaceholder: 'Nombre de playlist…',
+  buscadorAlbumPlaceholder: 'Nombre de álbum, artista…',
+  buscadorSearchButton: 'Buscar',
+  buscadorSearching: 'Buscando…',
+  buscadorNoResults: 'No se encontraron resultados.',
+  buscadorDownloadAll: 'Todo',
+  buscadorNewSearch: 'Nueva búsqueda',
+  buscadorTracksLabel: (n) => `${n} ${n === 1 ? 'canción' : 'canciones'}`,
+  buscadorAddedOne: 'Añadido a la biblioteca',
+  buscadorAddedMany: (n) => `${n} canciones añadidas a la biblioteca`,
+  buscadorAddedPlaylist: (n, name) => `${n} pistas añadidas · playlist "${name}" creada`,
+  buscadorError: 'Error al descargar',
   youtubeDownloader: 'Descargar de YouTube',
   spotifyDownloader: 'Descargar de Spotify',
   playlists: 'Playlists',
@@ -279,6 +313,23 @@ const en: Translations = {
   library: 'Library',
   queue: 'Queue',
   recentlyPlayed: 'Recently played',
+  buscador: 'Search',
+  buscadorDescription: 'Search YouTube for songs, playlists or albums and download as MP3.',
+  buscadorSongs: 'Songs',
+  buscadorAlbums: 'Albums',
+  buscadorSongPlaceholder: 'Artist, song title…',
+  buscadorPlaylistPlaceholder: 'Playlist name…',
+  buscadorAlbumPlaceholder: 'Album name, artist…',
+  buscadorSearchButton: 'Search',
+  buscadorSearching: 'Searching…',
+  buscadorNoResults: 'No results found.',
+  buscadorDownloadAll: 'All',
+  buscadorNewSearch: 'New search',
+  buscadorTracksLabel: (n) => `${n} ${n === 1 ? 'song' : 'songs'}`,
+  buscadorAddedOne: 'Added to library',
+  buscadorAddedMany: (n) => `${n} songs added to library`,
+  buscadorAddedPlaylist: (n, name) => `${n} tracks added · playlist "${name}" created`,
+  buscadorError: 'Download failed',
   youtubeDownloader: 'YouTube Downloader',
   spotifyDownloader: 'Spotify Downloader',
   playlists: 'Playlists',

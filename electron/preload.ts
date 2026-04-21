@@ -245,6 +245,9 @@ contextBridge.exposeInMainWorld('downloadAPI', {
   search: (query: string, count: number) =>
     ipcRenderer.invoke('download:search', { query, count }),
 
+  searchPlaylists: (query: string, count: number) =>
+    ipcRenderer.invoke('download:search-playlists', { query, count }),
+
   start: (url: string, outputDir: string): void =>
     ipcRenderer.send('download:start', { url, outputDir }),
 

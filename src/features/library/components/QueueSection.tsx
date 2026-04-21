@@ -141,10 +141,14 @@ export function QueueSection() {
   const currentQueueIndex = useAppStore((s) => s.currentQueueIndex);
   const currentTrack = useAppStore((s) => s.currentTrack);
   const playbackState = useAppStore((s) => s.playbackState);
+  const shuffleEnabled = useAppStore((s) => s.shuffleEnabled);
+  const shuffleOrder = useAppStore((s) => s.shuffleOrder);
   const isPlaying = playbackState === "playing";
 
-  const upNext = queue.slice(currentQueueIndex + 1);
-  const played = queue.slice(0, currentQueueIndex);
+  const upNext = shuffleEnabled && shuffleOrder.length > 0
+    ? shuffleOrder.map((i) => queue[i]).filter(Boolean)
+    : queue.slice(currentQueueIndex + 1);
+  const played = shuffleEnabled ? [] : queue.slice(0, currentQueueIndex);
 
   const handlePlay = async (track: Track) => {
     await playerOrchestrator.playFromQueue(track, queue);
@@ -228,18 +232,23 @@ export function QueueSection() {
             {t.upNext}
           </p>
           <ul className="space-y-px">
-            {upNext.map((track, i) => (
-              <QueueRow
-                key={`${track.id}-upnext-${i}`}
-                track={track}
-                index={currentQueueIndex + 1 + i}
-                isCurrent={false}
-                isPlaying={false}
-                unknownArtist={t.unknownArtist}
-                onPlay={() => void handlePlay(track)}
-                onRemove={() => void handleRemove(track, currentQueueIndex + 1 + i)}
-              />
-            ))}
+            {upNext.map((track, i) => {
+              const actualIndex = shuffleEnabled && shuffleOrder.length > 0
+                ? shuffleOrder[i]
+                : currentQueueIndex + 1 + i;
+              return (
+                <QueueRow
+                  key={`${track.id}-upnext-${i}`}
+                  track={track}
+                  index={actualIndex}
+                  isCurrent={false}
+                  isPlaying={false}
+                  unknownArtist={t.unknownArtist}
+                  onPlay={() => void handlePlay(track)}
+                  onRemove={() => void handleRemove(track, actualIndex)}
+                />
+              );
+            })}
           </ul>
         </div>
       )}
