@@ -356,33 +356,55 @@ export class PlayerOrchestrator {
     if (queue.length === 0 || !this.activeSource) return;
 
     let nextIndex: number;
+
     if (shuffleEnabled && queue.length > 1) {
-      // Drop any stale indices that slipped past the removeTrackFromQueue fix
-      const validOrder = shuffleOrder.filter((i) => i >= 0 && i < queue.length);
-      if (validOrder.length !== shuffleOrder.length) store.setShuffleOrder(validOrder);
+      // Filter stale indices and the current track so we never replay it
+      const validOrder = shuffleOrder.filter((i) => i >= 0 && i < queue.length && i !== currentQueueIndex);
 
       if (validOrder.length > 0) {
         nextIndex = validOrder[0];
         store.setShuffleOrder(validOrder.slice(1));
-      } else if (repeatMode === "all") {
-        // Regenerate shuffle order for a new loop
-        const allIndices = queue.map((_, i) => i);
-        for (let i = allIndices.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [allIndices[i], allIndices[j]] = [allIndices[j], allIndices[i]];
-        }
-        nextIndex = allIndices[0];
-        store.setShuffleOrder(allIndices.slice(1));
       } else {
-        return;
+        // Exhausted OR shuffle was just enabled with empty order — regenerate.
+        // In shuffle mode we always know there are songs; repeatMode only gates
+        // the linear end-of-queue case.
+        const remaining = queue.map((_, i) => i).filter((i) => i !== currentQueueIndex);
+        if (remaining.length === 0) { await this.stopPlayback(); return; }
+        for (let i = remaining.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [remaining[i], remaining[j]] = [remaining[j], remaining[i]];
+        }
+        nextIndex = remaining[0];
+        store.setShuffleOrder(remaining.slice(1));
       }
     } else {
       nextIndex = currentQueueIndex + 1;
-      if (nextIndex >= queue.length) return;
+      if (nextIndex >= queue.length) {
+        if (repeatMode === 'all') nextIndex = 0;
+        else { await this.stopPlayback(); return; }
+      }
     }
 
     store.setCurrentQueueIndex(nextIndex);
     await this.play(queue[nextIndex]);
+  }
+
+  private async stopPlayback(): Promise<void> {
+    if (!this.activeSource) return;
+    const provider = this.providers.get(this.activeSource);
+    if (provider) {
+      await provider.dispose();
+      this.initializedProviders.delete(this.activeSource);
+    }
+    // Clear tracking state so the sync loop doesn't treat this as a natural
+    // track-end and trigger autoplay.
+    this.lastProviderTrackId = null;
+    this.activeSource = null;
+    const store = useAppStore.getState();
+    store.setCurrentTrack(null);
+    store.setPlaybackState('idle');
+    store.setProgressMs(0);
+    store.setDurationMs(0);
   }
 
   public async previous(): Promise<void> {

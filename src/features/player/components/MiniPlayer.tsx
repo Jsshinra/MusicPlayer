@@ -65,8 +65,8 @@ export function MiniPlayer({ onClose, onExpand }: MiniPlayerProps) {
 
   const isPlaying  = playbackState === "playing";
   const hasTrack   = currentTrack !== null;
-  const canGoPrev  = currentQueueIndex > 0;
-  const canGoNext  = currentQueueIndex >= 0 && currentQueueIndex < queue.length - 1;
+  const canGoPrev  = hasTrack && currentQueueIndex > 0;
+  const canGoNext  = hasTrack;
   const seekMax    = durationMs > 0 ? durationMs : 1;
   const seekValue  = Math.min(progressMs, seekMax);
   const progressPct = ((seekValue / seekMax) * 100).toFixed(2);

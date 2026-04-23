@@ -49,6 +49,7 @@ export default function AppLayout() {
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey);
   const accentColor         = useAppStore((s) => s.accentColor)
   const bgColor             = useAppStore((s) => s.bgColor)
+  const fontScale           = useAppStore((s) => s.fontScale)
   const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
   const currentTrackForRpc  = useAppStore((s) => s.currentTrack)
   const playbackStateForRpc = useAppStore((s) => s.playbackState)
@@ -252,6 +253,12 @@ export default function AppLayout() {
     document.documentElement.style.setProperty('--bg', bgColor)
   }, [bgColor])
 
+  useEffect(() => {
+    const size = fontScale === 'small' ? '16px' : fontScale === 'large' ? '20px' : '18px'
+    document.documentElement.style.fontSize = size
+  }, [fontScale])
+
+
   // Discord Rich Presence — sync enabled/disabled state to main process
   useEffect(() => {
     window.discordAPI.setEnabled(discordRpcEnabled)
@@ -341,8 +348,8 @@ export default function AppLayout() {
       isPlaying: s.playbackState === 'playing',
       progressMs: s.progressMs,
       durationMs: s.durationMs,
-      canGoPrev: s.currentQueueIndex > 0,
-      canGoNext: s.currentQueueIndex >= 0 && s.currentQueueIndex < s.queue.length - 1,
+      canGoPrev: s.currentTrack !== null && s.currentQueueIndex > 0,
+      canGoNext: s.currentTrack !== null,
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMiniPlayerOpen, currentTrackForRpc?.id, playbackStateForRpc, progressMsForRpc])

@@ -43,6 +43,7 @@ interface AppState {
   accentColor: string;
   bgColor: string;
   uiDensity: 'compact' | 'normal';
+  fontScale: 'small' | 'normal' | 'large';
   discordRpcEnabled: boolean;
   crossfadeDuration: number;
   showAlbumCovers: boolean;
@@ -84,6 +85,7 @@ interface AppState {
   setAccentColor: (color: string) => void;
   setBgColor: (color: string) => void;
   setUiDensity: (density: 'compact' | 'normal') => void;
+  setFontScale: (scale: 'small' | 'normal' | 'large') => void;
   setDiscordRpcEnabled: (enabled: boolean) => void;
   setCrossfadeDuration: (v: number) => void;
   setShowAlbumCovers: (v: boolean) => void;
@@ -123,6 +125,7 @@ export const useAppStore = create<AppState>()(
       accentColor: '#ffffff',
       bgColor: '#000000',
       uiDensity: 'normal' as const,
+      fontScale: 'normal' as const,
       discordRpcEnabled: true,
       crossfadeDuration: 0,
       showAlbumCovers: true,
@@ -240,6 +243,7 @@ export const useAppStore = create<AppState>()(
       setAccentColor: (accentColor) => set({ accentColor }),
       setBgColor: (bgColor) => set({ bgColor }),
       setUiDensity: (uiDensity) => set({ uiDensity }),
+      setFontScale: (fontScale) => set({ fontScale }),
       setDiscordRpcEnabled: (discordRpcEnabled) => set({ discordRpcEnabled }),
       setCrossfadeDuration: (crossfadeDuration) => set({ crossfadeDuration }),
       setShowAlbumCovers: (showAlbumCovers) => set({ showAlbumCovers }),
@@ -308,6 +312,7 @@ export const useAppStore = create<AppState>()(
           accentColor: state.accentColor,
           bgColor: state.bgColor,
           uiDensity: state.uiDensity,
+          fontScale: state.fontScale,
           discordRpcEnabled: state.discordRpcEnabled,
           crossfadeDuration: state.crossfadeDuration,
           showAlbumCovers: state.showAlbumCovers,

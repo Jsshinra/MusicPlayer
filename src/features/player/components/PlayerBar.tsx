@@ -101,8 +101,8 @@ export function PlayerBar({ onExpandNowPlaying, onToggleMiniPlayer, miniPlayerAc
 
   /* ── derived ─────────────────────────────────────────────── */
   const hasTrack = currentTrack !== null;
-  const canGoPrevious = currentQueueIndex > 0;
-  const canGoNext = currentQueueIndex >= 0 && currentQueueIndex < queue.length - 1;
+  const canGoPrevious = hasTrack && currentQueueIndex > 0;
+  const canGoNext = hasTrack;
   const queuePosition =
     queue.length > 0 && currentQueueIndex >= 0
       ? `${currentQueueIndex + 1} / ${queue.length}`

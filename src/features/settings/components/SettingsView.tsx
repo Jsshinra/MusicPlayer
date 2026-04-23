@@ -88,6 +88,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const accentColor         = useAppStore((s) => s.accentColor)
   const bgColor             = useAppStore((s) => s.bgColor)
   const uiDensity           = useAppStore((s) => s.uiDensity)
+  const fontScale           = useAppStore((s) => s.fontScale)
   const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
   const crossfadeDuration   = useAppStore((s) => s.crossfadeDuration)
   const showAlbumCovers     = useAppStore((s) => s.showAlbumCovers)
@@ -100,6 +101,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const setAccentColor        = useAppStore((s) => s.setAccentColor)
   const setBgColor            = useAppStore((s) => s.setBgColor)
   const setUiDensity          = useAppStore((s) => s.setUiDensity)
+  const setFontScale          = useAppStore((s) => s.setFontScale)
   const setDiscordRpcEnabled  = useAppStore((s) => s.setDiscordRpcEnabled)
   const setCrossfadeDuration  = useAppStore((s) => s.setCrossfadeDuration)
   const setShowAlbumCovers    = useAppStore((s) => s.setShowAlbumCovers)
@@ -395,6 +397,37 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
                     ].join(" ")}
                   >
                     {d === 'normal' ? t.normalDensity : t.compactDensity}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Font size */}
+            <div className="flex items-center justify-between px-5 py-4">
+              <div>
+                <p className="text-sm text-zinc-200">Tamaño de fuente</p>
+                <p className="text-xs text-zinc-600 mt-0.5">18px por defecto</p>
+              </div>
+              <div className="flex rounded-lg border border-zinc-700 overflow-hidden">
+                {([
+                  { value: 'small',  label: 'A', title: 'Pequeño (16px)' },
+                  { value: 'normal', label: 'A', title: 'Normal (18px)'  },
+                  { value: 'large',  label: 'A', title: 'Grande (20px)'  },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    title={opt.title}
+                    onClick={() => setFontScale(opt.value)}
+                    className={[
+                      "px-3 py-1.5 font-medium transition-colors",
+                      opt.value === 'small' ? 'text-xs' : opt.value === 'large' ? 'text-base' : 'text-sm',
+                      fontScale === opt.value
+                        ? "bg-zinc-700 text-white"
+                        : "text-zinc-500 hover:text-zinc-300",
+                    ].join(" ")}
+                  >
+                    {opt.label}
                   </button>
                 ))}
               </div>
