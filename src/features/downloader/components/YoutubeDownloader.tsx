@@ -142,16 +142,16 @@ function ProgressCard({ state, onCancel }: {
 
 export function YoutubeDownloader() {
   const { recheck, ...deps } = useDepsCheck()
-  const [outputDir, setOutputDir] = useState('')
   const [forceEnabled, setForceEnabled] = useState(false)
   const [url, setUrl] = useState('')
   const [playlistName, setPlaylistName] = useState('')
+  const [outputDir, setOutputDir] = useState('')
 
   useEffect(() => {
     window.downloadAPI.getMusicDir().then(setOutputDir).catch(() => {})
   }, [])
 
-  const { state, start, cancel, reset } = useDownloader(outputDir)
+  const { state, start, cancel, reset } = useDownloader()
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()

@@ -258,9 +258,8 @@ export class PlayerOrchestrator {
     store.setQueue(normalizedQueue);
     store.setCurrentQueueIndex(queueIndex);
 
-    // Recompute shuffle order for all remaining tracks after the new position
     if (store.shuffleEnabled && normalizedQueue.length > 1) {
-      const remaining = normalizedQueue.map((_, i) => i).filter((i) => i > queueIndex);
+      const remaining = normalizedQueue.map((_, i) => i).filter((i) => i !== queueIndex);
       for (let i = remaining.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [remaining[i], remaining[j]] = [remaining[j], remaining[i]];

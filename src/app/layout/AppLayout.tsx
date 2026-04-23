@@ -200,6 +200,50 @@ export default function AppLayout() {
     return () => window.mediaAPI.removeAllListeners()
   }, [])
 
+  // navigator.mediaSession — integrates with Windows SMTC so media keys
+  // work even when a fullscreen app (e.g. a game) has exclusive input.
+  useEffect(() => {
+    if (!navigator.mediaSession) return
+    const ms = navigator.mediaSession
+    ms.setActionHandler('play', () => void playerOrchestrator.resume())
+    ms.setActionHandler('pause', () => void playerOrchestrator.pause())
+    ms.setActionHandler('previoustrack', () => void playerOrchestrator.previous())
+    ms.setActionHandler('nexttrack', () => void playerOrchestrator.next())
+    ms.setActionHandler('stop', () => void playerOrchestrator.pause())
+    return () => {
+      ms.setActionHandler('play', null)
+      ms.setActionHandler('pause', null)
+      ms.setActionHandler('previoustrack', null)
+      ms.setActionHandler('nexttrack', null)
+      ms.setActionHandler('stop', null)
+    }
+  }, [])
+
+  // Keep mediaSession metadata in sync with the current track
+  useEffect(() => {
+    if (!navigator.mediaSession) return
+    if (!currentTrackForRpc) {
+      navigator.mediaSession.metadata = null
+      return
+    }
+    const artwork: MediaImage[] = currentTrackForRpc.artworkUrl
+      ? [{ src: currentTrackForRpc.artworkUrl }]
+      : []
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: currentTrackForRpc.title,
+      artist: currentTrackForRpc.artist ?? '',
+      album: currentTrackForRpc.album ?? '',
+      artwork,
+    })
+  }, [currentTrackForRpc])
+
+  useEffect(() => {
+    if (!navigator.mediaSession) return
+    navigator.mediaSession.playbackState =
+      playbackStateForRpc === 'playing' ? 'playing' :
+      playbackStateForRpc === 'paused'  ? 'paused'  : 'none'
+  }, [playbackStateForRpc])
+
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', accentColor)
   }, [accentColor])

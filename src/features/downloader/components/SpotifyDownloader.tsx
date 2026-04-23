@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useState } from 'react'
 import { useDepsCheck } from '../hooks/useDepsCheck'
 import { useDownloader } from '../hooks/useDownloader'
 
@@ -50,17 +50,12 @@ type FetchState =
 
 export function SpotifyDownloader() {
   const { recheck: _recheck, ...deps } = useDepsCheck()
-  const [outputDir, setOutputDir] = useState('')
 
   const [url, setUrl] = useState('')
   const [playlistName, setPlaylistName] = useState('')
   const [fetchState, setFetchState] = useState<FetchState>({ status: 'idle' })
 
-  useEffect(() => {
-    window.downloadAPI.getMusicDir().then(setOutputDir).catch(() => {})
-  }, [])
-
-  const { state, startSpotify, cancel, reset } = useDownloader(outputDir)
+  const { state, startSpotify, cancel, reset } = useDownloader()
 
   const handleUrlChange = (newUrl: string) => {
     setUrl(newUrl)

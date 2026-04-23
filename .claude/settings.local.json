@@ -18,7 +18,8 @@
       "Bash(node -e \"const m = require\\('@xhayper/discord-rpc'\\); console.log\\(Object.keys\\(m\\)\\)\")",
       "Bash(node -e \"const { Client } = require\\('@xhayper/discord-rpc'\\); const c = new Client\\({ clientId: '123' }\\); console.log\\(Object.keys\\(c\\)\\)\")",
       "Bash(node -e \"const { Client } = require\\('@xhayper/discord-rpc'\\); const c = new Client\\({ clientId: '123' }\\); const proto = Object.getPrototypeOf\\(c\\); let p = proto; while\\(p && p !== Object.prototype\\) { console.log\\(Object.getOwnPropertyNames\\(p\\).filter\\(k=>k!=='constructor'\\)\\); p = Object.getPrototypeOf\\(p\\); }\")",
-      "Bash(echo \"exit=$?\")"
+      "Bash(echo \"exit=$?\")",
+      "Bash(start *)"
     ]
   }
 }

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react'
+import { FormEvent, useRef, useState } from 'react'
 import { useDepsCheck } from '../hooks/useDepsCheck'
 import { useDownloader } from '../hooks/useDownloader'
 import { useTranslation } from '../../../shared/i18n/useTranslation'
@@ -268,7 +268,6 @@ type SearchType = 'songs' | 'playlists' | 'albums'
 export function YoutubeBuscador() {
   const t = useTranslation()
   const { recheck, ...deps } = useDepsCheck()
-  const [outputDir, setOutputDir] = useState('')
   const [forceEnabled, setForceEnabled] = useState(false)
   const [searchType, setSearchType] = useState<SearchType>('songs')
 
@@ -280,11 +279,7 @@ export function YoutubeBuscador() {
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const searchAbortRef = useRef(false)
 
-  useEffect(() => {
-    window.downloadAPI.getMusicDir().then(setOutputDir).catch(() => {})
-  }, [])
-
-  const { state, start, cancel, reset } = useDownloader(outputDir)
+  const { state, start, cancel, reset } = useDownloader()
 
   const handleSearch = async (e: FormEvent) => {
     e.preventDefault()

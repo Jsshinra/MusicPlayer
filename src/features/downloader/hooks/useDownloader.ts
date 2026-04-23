@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useAppStore } from '../../../app/store/useAppStore'
 import { localPathToFileUri } from '../../../shared/utils/local-file-uri'
 import type { Track } from '../../../shared/types/music'
@@ -28,8 +28,11 @@ const IDLE_STATE: DownloadState = {
   tracksAdded: 0,
 }
 
-export function useDownloader(outputDir: string) {
+let activeOwnerId: string | null = null
+
+export function useDownloader() {
   const api = window.downloadAPI
+  const instanceId = useId()
 
   const [state, setState] = useState<DownloadState>(IDLE_STATE)
 
@@ -44,13 +47,13 @@ export function useDownloader(outputDir: string) {
 
   useEffect(() => {
     api.onProgress(({ percent, speed, eta, playlistIndex, playlistCount }) => {
-      if (!isMounted.current) return
+      if (!isMounted.current || activeOwnerId !== instanceId) return
       setState((s) => ({ ...s, status: 'downloading', percent, speed, eta, playlistIndex, playlistCount }))
     })
 
     api.onDone(({ filePath }) => {
-      // Capture the playlist ID synchronously — before any await — so it can't
-      // be cleared by onBatchDone running while importFromPath is in-flight.
+      if (activeOwnerId !== instanceId) return
+
       const playlistIdAtEvent = pendingPlaylistId.current
 
       const importPromise = (async () => {
@@ -87,7 +90,6 @@ export function useDownloader(outputDir: string) {
     })
 
     const finalizePlaylist = async (playlistId: string | null) => {
-      // Wait for all in-flight imports so appendTrackToPlaylist has run for every track
       await Promise.all(pendingImports.current)
       pendingImports.current = []
 
@@ -105,12 +107,14 @@ export function useDownloader(outputDir: string) {
     }
 
     api.onBatchDone(async () => {
+      if (activeOwnerId !== instanceId) return
       const playlistId = pendingPlaylistId.current
       pendingPlaylistId.current = null
       await finalizePlaylist(playlistId)
     })
 
     api.onError(({ message }) => {
+      if (activeOwnerId !== instanceId) return
       const playlistId = pendingPlaylistId.current
       pendingPlaylistId.current = null
 
@@ -126,9 +130,10 @@ export function useDownloader(outputDir: string) {
       api.removeAllListeners('download:batch-done')
       api.removeAllListeners('download:error')
     }
-  }, [api])
+  }, [api, instanceId])
 
-  const start = useCallback((url: string, playlistName?: string) => {
+  const start = useCallback(async (url: string, playlistName?: string) => {
+    activeOwnerId = instanceId
     pendingImports.current = []
 
     if (playlistName?.trim()) {
@@ -140,10 +145,12 @@ export function useDownloader(outputDir: string) {
     }
 
     setState({ ...IDLE_STATE, status: 'downloading' })
-    api.start(url, outputDir)
-  }, [api, outputDir])
+    const dir = await window.downloadAPI.getMusicDir()
+    api.start(url, dir)
+  }, [api, instanceId])
 
-  const startSpotify = useCallback((tracks: SpotifyTrack[], playlistName: string) => {
+  const startSpotify = useCallback(async (tracks: SpotifyTrack[], playlistName: string) => {
+    activeOwnerId = instanceId
     pendingImports.current = []
 
     const trimmedName = playlistName.trim()
@@ -156,11 +163,13 @@ export function useDownloader(outputDir: string) {
     }
 
     setState({ ...IDLE_STATE, status: 'downloading' })
-    api.startSpotify(tracks, outputDir)
-  }, [api, outputDir])
+    const dir = await window.downloadAPI.getMusicDir()
+    api.startSpotify(tracks, dir)
+  }, [api, instanceId])
 
   const cancel = useCallback(() => {
     api.cancel()
+    activeOwnerId = null
     pendingImports.current = []
 
     const playlistId = pendingPlaylistId.current
@@ -175,6 +184,7 @@ export function useDownloader(outputDir: string) {
   }, [api])
 
   const reset = useCallback(() => {
+    activeOwnerId = null
     pendingImports.current = []
     pendingPlaylistId.current = null
     setState(IDLE_STATE)
