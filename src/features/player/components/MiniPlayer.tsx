@@ -60,7 +60,6 @@ export function MiniPlayer({ onClose, onExpand }: MiniPlayerProps) {
   const playbackState     = useAppStore((s) => s.playbackState);
   const progressMs        = useAppStore((s) => s.progressMs);
   const durationMs        = useAppStore((s) => s.durationMs);
-  const queue             = useAppStore((s) => s.queue);
   const currentQueueIndex = useAppStore((s) => s.currentQueueIndex);
 
   const isPlaying  = playbackState === "playing";
