@@ -177,6 +177,21 @@ export function useRadio() {
       const outputDir = await window.libraryAPI.getMusicDir()
       outputDirRef.current = outputDir
 
+      // Reset refs before starting
+      downloadedYtIdsRef.current = []
+      recentUploadersRef.current = []
+      isDownloadingRef.current = false
+      reseedIdRef.current = null
+      pendingRef.current = []
+
+      // Activate radio and start playing immediately — don't block on network calls
+      const s = useAppStore.getState()
+      s.clearRadioSession()
+      s.setRadioSeedTrackId(track.id)
+      s.setRadioActive(true)
+      await playerOrchestrator.playFromQueue(track, [track])
+
+      // Resolve seed and fetch mix candidates in the background
       let seedId = track.youtubeId
       if (!seedId) {
         seedId = await window.radioAPI.resolveSeed(track.title, track.artist) ?? undefined
@@ -192,24 +207,14 @@ export function useRadio() {
         return
       }
 
-      downloadedYtIdsRef.current = []
-      recentUploadersRef.current = []
-      isDownloadingRef.current = false
       reseedIdRef.current = seedId
       pendingRef.current = filterCandidates(candidates)
-
-      const s = useAppStore.getState()
-      s.clearRadioSession()
-      s.setRadioSeedTrackId(track.id)
-      s.setRadioActive(true)
-
-      await playerOrchestrator.playFromQueue(track, [track])
 
       void triggerNextDownload()
     } finally {
       setIsResolving(false)
     }
-  }, [triggerNextDownload])
+  }, [triggerNextDownload, filterCandidates])
 
   // Called when user clicks play on a track in the active radio view.
   // That track becomes the new re-seed base; downloads only start when
