@@ -152,6 +152,24 @@ type Translations = {
   sortArtist: string
   yesLabel: string
   noLabel: string
+  // YoutubeDownloader
+  ytDownloaderDescription: string
+  ytSettingUpTools: string
+  ytPlaylistNotice: string
+  ytPlaylistNoticeBold: string
+  ytPlaylistNoticeEnd: string
+  ytPlaylistNamePlaceholder: string
+  ytDownloading: string
+  ytDownloadingTrack: (index: number | string, total: number) => string
+  ytCancelButton: string
+  ytDownloadButton: string
+  ytDoneAddedOne: string
+  ytDoneAddedMany: (n: number) => string
+  ytDoneAddedPlaylist: (n: number, name: string) => string
+  ytDownloadAnother: string
+  ytErrorTitle: string
+  ytRetry: string
+  ytSavingTo: string
 }
 
 const es: Translations = {
@@ -306,6 +324,23 @@ const es: Translations = {
   sortArtist: 'Artista',
   yesLabel: 'Sí',
   noLabel: 'No',
+  ytDownloaderDescription: 'Pega un link de YouTube para descargar como MP3.',
+  ytSettingUpTools: 'Configurando herramientas…',
+  ytPlaylistNotice: 'Este parece un link de playlist — ',
+  ytPlaylistNoticeBold: 'todas las pistas serán descargadas',
+  ytPlaylistNoticeEnd: ' y agrupadas en una playlist.',
+  ytPlaylistNamePlaceholder: 'Nombre de la playlist (opcional)',
+  ytDownloading: 'Descargando…',
+  ytDownloadingTrack: (index, total) => `Descargando pista ${index} de ${total}…`,
+  ytCancelButton: 'Cancelar',
+  ytDownloadButton: 'Descargar',
+  ytDoneAddedOne: 'Añadido a la biblioteca',
+  ytDoneAddedMany: (n) => `${n} canciones añadidas a la biblioteca`,
+  ytDoneAddedPlaylist: (n, name) => `${n} pistas añadidas · playlist "${name}" creada`,
+  ytDownloadAnother: 'Descargar otra',
+  ytErrorTitle: 'Error al descargar',
+  ytRetry: 'Intentar de nuevo',
+  ytSavingTo: 'Guardando en:',
 }
 
 const en: Translations = {
@@ -460,6 +495,23 @@ const en: Translations = {
   sortArtist: 'Artist',
   yesLabel: 'Yes',
   noLabel: 'No',
+  ytDownloaderDescription: 'Paste a YouTube link to download as MP3.',
+  ytSettingUpTools: 'Setting up tools…',
+  ytPlaylistNotice: 'This looks like a playlist link — ',
+  ytPlaylistNoticeBold: 'all tracks will be downloaded',
+  ytPlaylistNoticeEnd: ' and grouped into a playlist.',
+  ytPlaylistNamePlaceholder: 'Playlist name (optional)',
+  ytDownloading: 'Downloading…',
+  ytDownloadingTrack: (index, total) => `Downloading track ${index} of ${total}…`,
+  ytCancelButton: 'Cancel',
+  ytDownloadButton: 'Download',
+  ytDoneAddedOne: 'Added to library',
+  ytDoneAddedMany: (n) => `${n} songs added to library`,
+  ytDoneAddedPlaylist: (n, name) => `${n} tracks added · playlist "${name}" created`,
+  ytDownloadAnother: 'Download another',
+  ytErrorTitle: 'Download failed',
+  ytRetry: 'Try again',
+  ytSavingTo: 'Saving to:',
 }
 
 export const translations: Record<Language, Translations> = { es, en }

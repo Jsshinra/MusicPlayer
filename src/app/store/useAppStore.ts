@@ -27,6 +27,7 @@ interface AppState {
   queue: Track[];
   currentQueueIndex: number;
   shuffleOrder: number[];
+  shuffleHistory: number[];
   progressMs: number;
   durationMs: number;
   volume: number;
@@ -64,6 +65,7 @@ interface AppState {
   setQueue: (queue: Track[]) => void;
   appendToQueue: (track: Track) => void;
   setShuffleOrder: (order: number[]) => void;
+  setShuffleHistory: (history: number[]) => void;
   setCurrentQueueIndex: (index: number) => void;
   setProgressMs: (progressMs: number) => void;
   setDurationMs: (durationMs: number) => void;
@@ -109,6 +111,7 @@ export const useAppStore = create<AppState>()(
       queue: [],
       currentQueueIndex: -1,
       shuffleOrder: [],
+      shuffleHistory: [],
       progressMs: 0,
       durationMs: 0,
       volume: 100,
@@ -182,6 +185,7 @@ export const useAppStore = create<AppState>()(
         }),
       setCurrentQueueIndex: (currentQueueIndex) => set({ currentQueueIndex }),
       setShuffleOrder: (shuffleOrder) => set({ shuffleOrder }),
+      setShuffleHistory: (shuffleHistory) => set({ shuffleHistory }),
       setProgressMs: (progressMs) => set({ progressMs }),
       setDurationMs: (durationMs) => set({ durationMs }),
       setVolume: (volume) => set({ volume }),
@@ -201,7 +205,7 @@ export const useAppStore = create<AppState>()(
       setSearchQuery: (searchQuery) => set({ searchQuery }),
 
       setShuffleEnabled: (shuffleEnabled) => set((state) => {
-        if (!shuffleEnabled) return { shuffleEnabled, shuffleOrder: [] }
+        if (!shuffleEnabled) return { shuffleEnabled, shuffleOrder: [], shuffleHistory: [] }
         const remaining = state.queue
           .map((_, i) => i)
           .filter((i) => i > state.currentQueueIndex)

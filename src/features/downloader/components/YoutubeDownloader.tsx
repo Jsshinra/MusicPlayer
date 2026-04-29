@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { useTranslation } from '../../../shared/i18n/useTranslation'
 import { useDepsCheck } from '../hooks/useDepsCheck'
 import { useDownloader } from '../hooks/useDownloader'
 
@@ -86,33 +87,38 @@ function MissingDepsBanner({
   )
 }
 
-function PlaylistNotice({ name, onNameChange }: { name: string; onNameChange: (v: string) => void }) {
+function PlaylistNotice({ name, onNameChange, notice, noticeBold, noticeEnd, placeholder }: {
+  name: string; onNameChange: (v: string) => void
+  notice: string; noticeBold: string; noticeEnd: string; placeholder: string
+}) {
   return (
     <div className="rounded-lg border border-amber-900/40 bg-amber-950/20 px-4 py-3 space-y-2.5">
       <div className="flex items-start gap-2.5">
         <span className="mt-px shrink-0 text-amber-500/80"><IconInfo /></span>
         <p className="text-xs text-amber-200/70 leading-relaxed">
-          Este parece un link de playlist — <span className="font-medium text-amber-200/90">todas las pistas serán descargadas</span> y agrupadas en una playlist.
+          {notice}<span className="font-medium text-amber-200/90">{noticeBold}</span>{noticeEnd}
         </p>
       </div>
       <input
         type="text"
         value={name}
         onChange={(e) => onNameChange(e.currentTarget.value)}
-        placeholder="Nombre de la playlist (opcional)"
+        placeholder={placeholder}
         className="w-full rounded-md border border-amber-900/30 bg-amber-950/30 px-3 py-1.5 text-xs text-amber-100/80 placeholder:text-amber-900/60 outline-none focus:border-amber-800/60 transition-colors"
       />
     </div>
   )
 }
 
-function ProgressCard({ state, onCancel }: {
+function ProgressCard({ state, onCancel, labelDownloading, labelDownloadingTrack }: {
   state: ReturnType<typeof useDownloader>['state']
   onCancel: () => void
+  labelDownloading: string
+  labelDownloadingTrack: (index: number | string, total: number) => string
 }) {
   const downloadingLabel = state.playlistCount !== undefined
-    ? `Descargando pista ${state.playlistIndex ?? '?'} de ${state.playlistCount}…`
-    : 'Descargando…'
+    ? labelDownloadingTrack(state.playlistIndex ?? '?', state.playlistCount)
+    : labelDownloading
 
   if (state.status === 'downloading') return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-5 py-4 space-y-3">
@@ -141,6 +147,7 @@ function ProgressCard({ state, onCancel }: {
 /* ── Main component ─────────────────────────────────────────────────────── */
 
 export function YoutubeDownloader() {
+  const t = useTranslation()
   const { recheck, ...deps } = useDepsCheck()
   const [forceEnabled, setForceEnabled] = useState(false)
   const [url, setUrl] = useState('')
@@ -184,11 +191,11 @@ export function YoutubeDownloader() {
           <h2 className="text-base font-semibold tracking-tight text-white">YouTube Download</h2>
         </div>
         <p className="text-xs text-zinc-600">
-          Pega un link de YouTube para descargar como MP3.
+          {t.ytDownloaderDescription}
         </p>
       </div>
 
-      {!deps.checked && <p className="text-xs text-zinc-600">Configurando herramientas…</p>}
+      {!deps.checked && <p className="text-xs text-zinc-600">{t.ytSettingUpTools}</p>}
 
       {deps.checked && (!deps.ytdlp || !deps.ffmpeg) && !forceEnabled && (
         <MissingDepsBanner
@@ -213,33 +220,41 @@ export function YoutubeDownloader() {
             {state.status === 'downloading' ? (
               <button type="button" onClick={handleCancel}
                 className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white transition-colors">
-                <IconX /> Cancelar
+                <IconX /> {t.ytCancelButton}
               </button>
             ) : (
               <button type="submit" disabled={!url.trim()}
                 className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-xs font-medium text-zinc-300 hover:border-zinc-500 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
-                <IconDownload /> Descargar
+                <IconDownload /> {t.ytDownloadButton}
               </button>
             )}
           </form>
 
           {state.status === 'idle' && isPlaylistUrl(url) && (
-            <PlaylistNotice name={playlistName} onNameChange={setPlaylistName} />
+            <PlaylistNotice
+              name={playlistName} onNameChange={setPlaylistName}
+              notice={t.ytPlaylistNotice} noticeBold={t.ytPlaylistNoticeBold}
+              noticeEnd={t.ytPlaylistNoticeEnd} placeholder={t.ytPlaylistNamePlaceholder}
+            />
           )}
 
-          <ProgressCard state={state} onCancel={handleCancel} />
+          <ProgressCard
+            state={state} onCancel={handleCancel}
+            labelDownloading={t.ytDownloading}
+            labelDownloadingTrack={t.ytDownloadingTrack}
+          />
 
           {/* Done */}
           {state.status === 'done' && (
             <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/30 px-5 py-4 flex items-center justify-between">
               <p className="text-sm text-emerald-400 font-medium">
                 {state.createdPlaylistName
-                  ? `${state.tracksAdded} pistas añadidas · playlist "${state.createdPlaylistName}" creada`
-                  : state.tracksAdded > 1 ? `${state.tracksAdded} canciones añadidas a la biblioteca` : 'Añadido a la biblioteca'}
+                  ? t.ytDoneAddedPlaylist(state.tracksAdded, state.createdPlaylistName)
+                  : state.tracksAdded > 1 ? t.ytDoneAddedMany(state.tracksAdded) : t.ytDoneAddedOne}
               </p>
               <button type="button" onClick={handleReset}
                 className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors">
-                Descargar otra
+                {t.ytDownloadAnother}
               </button>
             </div>
           )}
@@ -247,18 +262,18 @@ export function YoutubeDownloader() {
           {/* Error */}
           {state.status === 'error' && (
             <div className="rounded-xl border border-red-900/50 bg-red-950/30 px-5 py-4 space-y-2">
-              <p className="text-sm font-medium text-red-400">Error al descargar</p>
+              <p className="text-sm font-medium text-red-400">{t.ytErrorTitle}</p>
               <p className="text-xs text-zinc-500 break-words">{state.errorMessage}</p>
               <button type="button" onClick={handleReset}
                 className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors">
-                Intentar de nuevo
+                {t.ytRetry}
               </button>
             </div>
           )}
 
           {outputDir && (
             <p className="text-[10px] text-zinc-700">
-              Guardando en: <span className="font-mono text-zinc-600">{outputDir}</span>
+              {t.ytSavingTo} <span className="font-mono text-zinc-600">{outputDir}</span>
             </p>
           )}
 

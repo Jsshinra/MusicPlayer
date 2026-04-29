@@ -258,6 +258,7 @@ export class PlayerOrchestrator {
     store.setQueue(normalizedQueue);
     store.setCurrentQueueIndex(queueIndex);
 
+    store.setShuffleHistory([]);
     if (store.shuffleEnabled && normalizedQueue.length > 1) {
       const remaining = normalizedQueue.map((_, i) => i).filter((i) => i !== queueIndex);
       for (let i = remaining.length - 1; i > 0; i--) {
@@ -351,7 +352,7 @@ export class PlayerOrchestrator {
 
   public async next(): Promise<void> {
     const store = useAppStore.getState();
-    const { queue, currentQueueIndex, shuffleEnabled, shuffleOrder, repeatMode } = store;
+    const { queue, currentQueueIndex, shuffleEnabled, shuffleOrder, shuffleHistory, repeatMode } = store;
 
     if (queue.length === 0 || !this.activeSource) return;
 
@@ -376,6 +377,11 @@ export class PlayerOrchestrator {
         }
         nextIndex = remaining[0];
         store.setShuffleOrder(remaining.slice(1));
+      }
+
+      // Push current position to history so previous() can come back
+      if (currentQueueIndex >= 0) {
+        store.setShuffleHistory([...shuffleHistory, currentQueueIndex]);
       }
     } else {
       nextIndex = currentQueueIndex + 1;
@@ -409,15 +415,25 @@ export class PlayerOrchestrator {
 
   public async previous(): Promise<void> {
     const store = useAppStore.getState();
-    const { queue, currentQueueIndex } = store;
-    const previousIndex = currentQueueIndex - 1;
+    const { queue, currentQueueIndex, shuffleEnabled, shuffleHistory, shuffleOrder } = store;
 
-    if (queue.length === 0 || !this.activeSource || previousIndex < 0) {
-      return;
+    if (queue.length === 0 || !this.activeSource) return;
+
+    if (shuffleEnabled && queue.length > 1) {
+      if (shuffleHistory.length === 0) return;
+      const history = [...shuffleHistory];
+      const previousIndex = history.pop()!;
+      // Put current track back at the front of shuffleOrder so next() can reach it again
+      store.setShuffleOrder([currentQueueIndex, ...shuffleOrder]);
+      store.setShuffleHistory(history);
+      store.setCurrentQueueIndex(previousIndex);
+      await this.play(queue[previousIndex]);
+    } else {
+      const previousIndex = currentQueueIndex - 1;
+      if (previousIndex < 0) return;
+      store.setCurrentQueueIndex(previousIndex);
+      await this.play(queue[previousIndex]);
     }
-
-    store.setCurrentQueueIndex(previousIndex);
-    await this.play(queue[previousIndex]);
   }
 
   public async seek(positionMs: number): Promise<void> {

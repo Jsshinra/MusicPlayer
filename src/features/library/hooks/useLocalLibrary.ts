@@ -78,19 +78,7 @@ export function useLocalLibrary(): UseLocalLibraryResult {
     const mainProcessResults = await Promise.allSettled(
       withPath.map(async ({ path }) => {
         const meta = await window.libraryAPI.importFromPath(path);
-        const track: Track = {
-          id: `local-${meta.path}`,
-          source: "local",
-          title: meta.title,
-          artist: meta.artist,
-          album: meta.album,
-          durationMs: meta.durationMs,
-          uri: localPathToFileUri(meta.path),
-          localPath: meta.path,
-          artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
-          youtubeId: meta.youtubeId,
-        };
-        return track;
+        return trackMetaToTrack(meta);
       })
     );
 

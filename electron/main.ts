@@ -33,6 +33,12 @@ import type { DiscordTrack } from './discord-handler'
 process.env.DIST = join(__dirname, '../dist')
 process.env.VITE_PUBLIC = app.isPackaged ? process.env.DIST : join(process.env.DIST!, '../public')
 
+// Suppress EPIPE errors from Discord IPC socket — they're handled via the 'error'/'disconnected' events
+process.on('uncaughtException', (err) => {
+  if ((err as NodeJS.ErrnoException).code === 'EPIPE') return
+  throw err
+})
+
 let win: BrowserWindow | null = null
 let miniWin: BrowserWindow | null = null
 let tray: Tray | null = null
@@ -143,6 +149,7 @@ function createWindow() {
       nodeIntegration: false,
       contextIsolation: true,
       webSecurity: false,
+      backgroundThrottling: false,
     },
   })
 
@@ -441,12 +448,6 @@ app.whenReady().then(() => {
   void initDiscord()
   createTray()
   initAutoUpdater()
-
-  // ── Media key global shortcuts ────────────────────────────────────────────
-  globalShortcut.register('MediaPlayPause', () => win?.webContents.send('media:play-pause'))
-  globalShortcut.register('MediaNextTrack',  () => win?.webContents.send('media:next'))
-  globalShortcut.register('MediaPreviousTrack', () => win?.webContents.send('media:previous'))
-  globalShortcut.register('MediaStop', () => win?.webContents.send('media:pause'))
 })
 
 app.on('before-quit', () => {

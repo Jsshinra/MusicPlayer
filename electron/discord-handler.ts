@@ -59,6 +59,11 @@ async function connect(): Promise<void> {
       scheduleReconnect()
     })
 
+    client.on('error', () => {
+      rpc = null
+      scheduleReconnect()
+    })
+
     await client.login()
     rpc = client
     isConnecting = false
