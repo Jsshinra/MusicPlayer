@@ -5,28 +5,32 @@ import { useTranslation } from "../../../shared/i18n/useTranslation";
 
 interface Props {
   onClose: () => void;
+  initialSelectedIds?: string[];
+  trackPool?: import('../../../shared/types/music').Track[];
 }
 
-export function CreatePlaylistModal({ onClose }: Props) {
+export function CreatePlaylistModal({ onClose, initialSelectedIds, trackPool }: Props) {
   const t = useTranslation();
   const libraryTracks = useAppStore((s) => s.libraryTracks);
   const createPlaylist = useAppStore((s) => s.createPlaylist);
 
+  const pool = trackPool ?? libraryTracks;
+
   const [name, setName] = useState("");
   const [coverPath, setCoverPath] = useState<string | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(initialSelectedIds));
   const [query, setQuery] = useState("");
   const [pickingCover, setPickingCover] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return libraryTracks;
-    return libraryTracks.filter(
+    if (!q) return pool;
+    return pool.filter(
       (t) =>
         t.title.toLowerCase().includes(q) ||
         t.artist.toLowerCase().includes(q)
     );
-  }, [libraryTracks, query]);
+  }, [pool, query]);
 
   const toggle = (id: string) =>
     setSelectedIds((prev) => {
@@ -135,7 +139,7 @@ export function CreatePlaylistModal({ onClose }: Props) {
             )}
           </div>
 
-          {libraryTracks.length === 0 ? (
+          {pool.length === 0 ? (
             <p className="text-sm text-zinc-600 py-4 text-center">{t.noSongsInLibraryYet}</p>
           ) : (
             <>

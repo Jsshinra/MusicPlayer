@@ -4,6 +4,7 @@ import { localPathToFileUri } from '../../../shared/utils/local-file-uri'
 import { formatMsToClock } from '../../../shared/utils/format-time'
 import { useTranslation } from '../../../shared/i18n/useTranslation'
 import { playerOrchestrator } from '../../../core/player/player-orchestrator'
+import { CreatePlaylistModal } from '../../playlists/components/CreatePlaylistModal'
 import type { Track } from '../../../shared/types/music'
 
 type SortMode = 'recent' | 'oldest' | 'title' | 'artist'
@@ -47,6 +48,7 @@ export function RadioDownloadsSection({ onBack }: Props) {
 
   const [sort, setSort] = useState<SortMode>('recent')
   const [confirmClear, setConfirmClear] = useState(false)
+  const [showCreatePlaylist, setShowCreatePlaylist] = useState(false)
 
   const tracks = useMemo(() => {
     const byId = new Map(libraryTracks.map((t) => [t.id, t]))
@@ -121,13 +123,21 @@ export function RadioDownloadsSection({ onBack }: Props) {
             </svg>
           </div>
           {tracks.length > 0 && (
-            <button
-              onClick={() => setConfirmClear(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-500 hover:border-red-900 hover:text-red-400 transition-colors"
-            >
-              <IconTrash />
-              {t.radioDeleteAll}
-            </button>
+            <>
+              <button
+                onClick={() => setShowCreatePlaylist(true)}
+                className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-500 hover:border-zinc-600 hover:text-white transition-colors"
+              >
+                {t.radioCreatePlaylist}
+              </button>
+              <button
+                onClick={() => setConfirmClear(true)}
+                className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-500 hover:border-red-900 hover:text-red-400 transition-colors"
+              >
+                <IconTrash />
+                {t.radioDeleteAll}
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -189,6 +199,14 @@ export function RadioDownloadsSection({ onBack }: Props) {
             )
           })}
         </div>
+      )}
+
+      {showCreatePlaylist && (
+        <CreatePlaylistModal
+          onClose={() => setShowCreatePlaylist(false)}
+          initialSelectedIds={radioDownloadedTrackIds}
+          trackPool={tracks}
+        />
       )}
 
       {confirmClear && (

@@ -60,7 +60,7 @@ export default function AppLayout() {
   const appendLibraryTracks  = useAppStore((s) => s.appendLibraryTracks);
 
   const { state: voiceState, start: startVoice, dismiss: dismissVoice } = useVoiceSearch()
-  const { radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading: radioIsDownloading, isResolving: radioIsResolving, startRadio, playRadioTrack, stopRadio, refreshRadio, removeFromRadioQueue } = useRadio()
+  const { radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading: radioIsDownloading, isResolving: radioIsResolving, startRadio, playRadioTrack, stopRadio, refreshRadio, reseedRadio, removeFromRadioQueue } = useRadio()
 
   const handleDeleteRadioTrack = useCallback(async (track: Track) => {
     await playerOrchestrator.removeTrackFromQueue(track.id)
@@ -399,6 +399,7 @@ export default function AppLayout() {
               onPlayRadioTrack={playRadioTrack}
               onStop={stopRadio}
               onRefresh={refreshRadio}
+              onReseed={reseedRadio}
               onOpenDownloads={() => setActiveView("radio-downloads")}
               onRemoveFromQueue={(id) => void removeFromRadioQueue(id)}
               onDeleteTrack={(track) => void handleDeleteRadioTrack(track)}

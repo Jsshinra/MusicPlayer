@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useAppStore } from '../../../app/store/useAppStore'
 import { localPathToFileUri } from '../../../shared/utils/local-file-uri'
 import { formatMsToClock } from '../../../shared/utils/format-time'
@@ -14,6 +15,7 @@ interface Props {
   onPlayRadioTrack: (track: Track, allTracks: Track[]) => void
   onStop: () => void
   onRefresh: () => void
+  onReseed: (track: Track) => Promise<void>
   onOpenDownloads: () => void
   onRemoveFromQueue: (trackId: string) => void
   onDeleteTrack: (track: Track) => void
@@ -183,11 +185,14 @@ function TrackRow({
   )
 }
 
-export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading, isResolving, onStartRadio, onPlayRadioTrack, onStop, onRefresh, onOpenDownloads, onRemoveFromQueue, onDeleteTrack }: Props) {
+export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackIds, isDownloading, isResolving, onStartRadio, onPlayRadioTrack, onStop, onRefresh, onReseed, onOpenDownloads, onRemoveFromQueue, onDeleteTrack }: Props) {
   const t = useTranslation()
   const libraryTracks = useAppStore((s) => s.libraryTracks)
   const currentTrack = useAppStore((s) => s.currentTrack)
   const showAlbumCovers = useAppStore((s) => s.showAlbumCovers)
+  const [seedSearch, setSeedSearch] = useState('')
+  const [showReseedPicker, setShowReseedPicker] = useState(false)
+  const [reseedSearch, setReseedSearch] = useState('')
 
   if (radioActive) {
     const seedTrack = libraryTracks.find((t) => t.id === radioSeedTrackId) ?? null
@@ -224,11 +229,24 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
               {t.radioDownloads}
             </button>
             <button
+              onClick={() => { setShowReseedPicker((v) => !v); setReseedSearch('') }}
+              title={t.radioChangeSeedTitle}
+              disabled={isResolving}
+              className={[
+                'flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors disabled:opacity-40',
+                showReseedPicker
+                  ? 'border-zinc-600 text-white bg-zinc-800'
+                  : 'border-zinc-800 text-zinc-500 hover:border-zinc-600 hover:text-white',
+              ].join(' ')}
+            >
+              <IconRefresh />
+              {t.radioChangeSeed}
+            </button>
+            <button
               onClick={onRefresh}
               title={t.radioNewSession}
               className="flex items-center gap-1.5 rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-500 hover:border-zinc-600 hover:text-white transition-colors"
             >
-              <IconRefresh />
               {t.radioNewSession}
             </button>
             <button
@@ -241,6 +259,76 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
             </button>
           </div>
         </div>
+
+        {/* Reseed picker */}
+        {showReseedPicker && (
+          <div className="flex flex-col gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
+            <div className="relative">
+              <svg
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600"
+                width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden
+              >
+                <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.242 1.656a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z"/>
+              </svg>
+              <input
+                autoFocus
+                type="text"
+                value={reseedSearch}
+                onChange={(e) => setReseedSearch(e.target.value)}
+                placeholder={t.radioSeedSearch}
+                className="w-full rounded-lg bg-zinc-800/60 border border-zinc-800 pl-8 pr-3 py-2 text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-zinc-600 transition-colors"
+              />
+            </div>
+            <div className="max-h-56 overflow-y-auto flex flex-col gap-0.5">
+              {libraryTracks
+                .filter((track) => {
+                  if (!reseedSearch.trim()) return true
+                  const q = reseedSearch.toLowerCase()
+                  return track.title.toLowerCase().includes(q) || track.artist.toLowerCase().includes(q)
+                })
+                .map((track) => {
+                  const artworkUrl = track.artworkUrl?.startsWith('file://')
+                    ? localPathToFileUri(track.artworkUrl.replace('file://', ''))
+                    : track.artworkUrl
+                  const isCurrent = track.id === radioSeedTrackId
+                  return (
+                    <div
+                      key={track.id}
+                      onClick={() => {
+                        if (isCurrent) return
+                        setShowReseedPicker(false)
+                        void onReseed(track)
+                      }}
+                      className={[
+                        'group flex items-center gap-3 rounded-lg px-3 py-2 transition-colors select-none',
+                        isCurrent
+                          ? 'opacity-40 cursor-default'
+                          : 'cursor-pointer hover:bg-zinc-800/50',
+                      ].join(' ')}
+                    >
+                      {showAlbumCovers && (
+                        <div className="h-8 w-8 shrink-0 rounded overflow-hidden bg-zinc-800 flex items-center justify-center">
+                          {artworkUrl
+                            ? <img src={artworkUrl} alt="" className="h-full w-full object-cover" />
+                            : <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" className="text-zinc-600"><path d="M6 13c0 1.105-1.12 2-2.5 2S1 14.105 1 13c0-1.104 1.12-2 2.5-2s2.5.896 2.5 2zm9-2c0 1.105-1.12 2-2.5 2s-2.5-.895-2.5-2 1.12-2 2.5-2 2.5.895 2.5 2z" /><path fillRule="evenodd" d="M14 11V2h1v9h-1zM6 3v10H5V3h1z" /><path d="M5 2.905a1 1 0 0 1 .9-.995l8-.8a1 1 0 0 1 1.1.995V3L5 4V2.905z" /></svg>
+                          }
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-zinc-200 leading-tight">{track.title}</p>
+                        <p className="truncate text-xs text-zinc-500 leading-tight mt-0.5">{track.artist}</p>
+                      </div>
+                      {isCurrent && (
+                        <span className="shrink-0 rounded border border-zinc-700 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-zinc-500">
+                          {t.radioSeedLabel}
+                        </span>
+                      )}
+                    </div>
+                  )
+                })}
+            </div>
+          </div>
+        )}
 
         {/* Track list */}
         <div className="flex flex-col gap-0.5">
@@ -333,13 +421,35 @@ export function RadioSection({ radioActive, radioSeedTrackId, radioSessionTrackI
         </div>
       )}
 
+      {libraryTracks.length > 0 && (
+        <div className="relative">
+          <svg
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-600"
+            width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden
+          >
+            <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.242 1.656a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z"/>
+          </svg>
+          <input
+            type="text"
+            value={seedSearch}
+            onChange={(e) => setSeedSearch(e.target.value)}
+            placeholder={t.radioSeedSearch}
+            className="w-full rounded-lg bg-zinc-800/60 border border-zinc-800 pl-8 pr-3 py-2 text-sm text-zinc-200 placeholder-zinc-600 outline-none focus:border-zinc-600 transition-colors"
+          />
+        </div>
+      )}
+
       {libraryTracks.length === 0 ? (
         <p className="text-sm text-zinc-600 italic px-1">
           {t.radioNoLibrary}
         </p>
       ) : (
         <div className="flex flex-col gap-0.5">
-          {libraryTracks.map((track, i) => {
+          {libraryTracks.filter((track) => {
+            if (!seedSearch.trim()) return true
+            const q = seedSearch.toLowerCase()
+            return track.title.toLowerCase().includes(q) || track.artist.toLowerCase().includes(q)
+          }).map((track, i) => {
             const artworkUrl = track.artworkUrl?.startsWith('file://')
               ? localPathToFileUri(track.artworkUrl.replace('file://', ''))
               : track.artworkUrl

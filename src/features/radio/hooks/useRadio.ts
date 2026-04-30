@@ -250,6 +250,40 @@ export function useRadio() {
     useAppStore.getState().clearRadioSession()
   }, [])
 
+  /**
+   * Change the seed track without clearing the session.
+   * Cancels the in-progress download, fetches a new mix from the new seed,
+   * and resumes downloading — already-downloaded tracks stay in the queue.
+   */
+  const reseedRadio = useCallback(async (track: Track) => {
+    setIsResolving(true)
+    try {
+      window.radioAPI.cancel()
+      isDownloadingRef.current = false
+      setIsDownloading(false)
+      pendingRef.current = []
+      // Keep downloadedYtIdsRef intact so dedup still works across seeds
+
+      useAppStore.getState().setRadioSeedTrackId(track.id)
+
+      let seedId = track.youtubeId
+      if (!seedId) {
+        seedId = await window.radioAPI.resolveSeed(track.title, track.artist) ?? undefined
+      }
+      if (!seedId) {
+        console.warn('[radio] could not resolve reseed YouTube ID for:', track.title)
+        return
+      }
+
+      reseedIdRef.current = seedId
+      const candidates = await window.radioAPI.getMixIds(seedId)
+      pendingRef.current = filterCandidates(candidates)
+      void triggerNextDownload()
+    } finally {
+      setIsResolving(false)
+    }
+  }, [triggerNextDownload, filterCandidates])
+
   /** Remove a single upcoming track from the radio queue without deleting file. */
   const removeFromRadioQueue = useCallback(async (trackId: string) => {
     await playerOrchestrator.removeTrackFromQueue(trackId)
@@ -274,6 +308,7 @@ export function useRadio() {
     playRadioTrack,
     stopRadio,
     refreshRadio,
+    reseedRadio,
     removeFromRadioQueue,
   }
 }

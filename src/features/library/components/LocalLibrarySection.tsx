@@ -307,7 +307,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
   const uiDensity = useAppStore((s) => s.uiDensity);
   const showAlbumCovers = useAppStore((s) => s.showAlbumCovers);
   const appendToQueue = useAppStore((s) => s.appendToQueue);
-  const { tracks, pickAndImport, importDroppedFiles, playTrackFromLibrary, removeTrackFromLibrary } =
+  const { tracks, pickAndImport, importDroppedFiles, playTrackFromLibrary, playTrackFromPool, removeTrackFromLibrary } =
     useLocalLibrary();
 
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -534,7 +534,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                 compact={uiDensity === "compact"}
                 showCovers={showAlbumCovers}
                 unknownArtist={t.unknownArtist}
-                onPlay={(tr) => void playTrackFromLibrary(tr)}
+                onPlay={(tr) => void playTrackFromPool(tr, artistTracks)}
                 onRemove={(tr) => { void removeTrackFromLibrary(tr); showToast(t.removedFromLibrary(tr.title)); }}
                 onAddToQueue={(tr) => { appendToQueue(tr); showToast(t.addedToQueue(tr.title)); }}
                 onToast={showToast}

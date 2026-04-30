@@ -146,6 +146,10 @@ type Translations = {
   radioDeleteAllTitle: string
   radioDeleteAllMessage: (n: number) => string
   radioDeleteAllConfirmButton: string
+  radioSeedSearch: string
+  radioChangeSeed: string
+  radioChangeSeedTitle: string
+  radioCreatePlaylist: string
   sortMostRecent: string
   sortOldest: string
   sortTitle: string
@@ -318,6 +322,10 @@ const es: Translations = {
   radioDeleteAllMessage: (n) =>
     `Se eliminarán ${n} ${n === 1 ? 'canción' : 'canciones'} de tu biblioteca y sus archivos del disco. Esta acción no se puede deshacer.`,
   radioDeleteAllConfirmButton: 'Sí, borrar todas',
+  radioSeedSearch: 'Buscar canción…',
+  radioChangeSeed: 'Cambiar seed',
+  radioChangeSeedTitle: 'Elegir nueva canción seed',
+  radioCreatePlaylist: 'Crear playlist',
   sortMostRecent: 'Más recientes',
   sortOldest: 'Más antiguas',
   sortTitle: 'Título',
@@ -489,6 +497,10 @@ const en: Translations = {
   radioDeleteAllMessage: (n) =>
     `${n} ${n === 1 ? 'song' : 'songs'} will be removed from your library and their files deleted from disk. This action cannot be undone.`,
   radioDeleteAllConfirmButton: 'Yes, delete all',
+  radioSeedSearch: 'Search song…',
+  radioChangeSeed: 'Change seed',
+  radioChangeSeedTitle: 'Pick a new seed song',
+  radioCreatePlaylist: 'Create playlist',
   sortMostRecent: 'Most recent',
   sortOldest: 'Oldest',
   sortTitle: 'Title',

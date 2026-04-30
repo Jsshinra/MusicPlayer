@@ -10,6 +10,7 @@ interface UseLocalLibraryResult {
   pickAndImport: () => Promise<void>;
   importDroppedFiles: (files: File[]) => Promise<void>;
   playTrackFromLibrary: (track: Track) => Promise<void>;
+  playTrackFromPool: (track: Track, pool: Track[]) => Promise<void>;
   removeTrackFromLibrary: (track: Track) => Promise<void>;
 }
 
@@ -104,6 +105,13 @@ export function useLocalLibrary(): UseLocalLibraryResult {
     [tracks]
   );
 
+  const playTrackFromPool = useCallback(
+    async (track: Track, pool: Track[]) => {
+      await playerOrchestrator.playFromQueue(track, pool);
+    },
+    []
+  );
+
   const removeTrackFromLibrary = useCallback(
     async (track: Track) => {
       const nextTracks = tracks.filter((item) => item.id !== track.id);
@@ -126,6 +134,7 @@ export function useLocalLibrary(): UseLocalLibraryResult {
     pickAndImport,
     importDroppedFiles,
     playTrackFromLibrary,
+    playTrackFromPool,
     removeTrackFromLibrary,
   };
 }
