@@ -90,6 +90,7 @@ export function useRadio() {
   const checkBuffer = useCallback(() => {
     const s = useAppStore.getState()
     if (!s.radioActive) return
+    if (s.playbackOrigin !== 'radio') return
     const ahead = s.queue.length - 1 - s.currentQueueIndex
     if (ahead < BUFFER_SIZE) {
       void triggerNextDownload()
@@ -189,6 +190,7 @@ export function useRadio() {
       s.clearRadioSession()
       s.setRadioSeedTrackId(track.id)
       s.setRadioActive(true)
+      s.setPlaybackOrigin('radio')
       await playerOrchestrator.playFromQueue(track, [track])
 
       // Resolve seed and fetch mix candidates in the background
@@ -225,6 +227,7 @@ export function useRadio() {
       reseedIdRef.current = track.youtubeId
       pendingRef.current = [] // force fresh mix fetch on next download
     }
+    useAppStore.getState().setPlaybackOrigin('radio')
     void playerOrchestrator.playFromQueue(track, allRadioTracks)
   }, [])
 

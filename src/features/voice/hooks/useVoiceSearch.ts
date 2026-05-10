@@ -69,6 +69,7 @@ export function useVoiceSearch() {
     async (cmd: VoiceCommand) => {
       switch (cmd.type) {
         case 'play-track':
+          useAppStore.getState().setPlaybackOrigin('library')
           await playerOrchestrator.playFromQueue(cmd.track, [cmd.track])
           break
         case 'play-playlist': {
@@ -76,8 +77,10 @@ export function useVoiceSearch() {
           const plTracks = cmd.playlist.trackIds
             .map((id) => byId.get(id))
             .filter(Boolean) as typeof tracks
-          if (plTracks.length > 0)
+          if (plTracks.length > 0) {
+            useAppStore.getState().setPlaybackOrigin('playlist')
             await playerOrchestrator.playFromQueue(plTracks[0], plTracks)
+          }
           break
         }
         case 'pause':    await playerOrchestrator.pause();    break

@@ -18,6 +18,7 @@ function cleanStoredTitle(title: string | undefined): string {
 }
  
 export type RepeatMode = "off" | "one" | "all";
+export type PlaybackOrigin = 'library' | 'radio' | 'playlist' | 'queue' | null;
 
 interface AppState {
   source: SourceType;
@@ -49,6 +50,8 @@ interface AppState {
   crossfadeDuration: number;
   showAlbumCovers: boolean;
   appLanguage: Language;
+  // Playback origin — not persisted
+  playbackOrigin: PlaybackOrigin;
   // Radio — not persisted
   radioActive: boolean;
   radioSeedTrackId: string | null;
@@ -61,6 +64,7 @@ interface AppState {
   setCurrentTrack: (track: Track | null) => void;
   setLibraryTracks: (tracks: Track[]) => void;
   appendLibraryTracks: (tracks: Track[]) => void;
+  updateLibraryTrack: (id: string, updates: Partial<Track>) => void;
   removeLibraryTracks: (ids: string[]) => void;
   setQueue: (queue: Track[]) => void;
   appendToQueue: (track: Track) => void;
@@ -92,6 +96,8 @@ interface AppState {
   setCrossfadeDuration: (v: number) => void;
   setShowAlbumCovers: (v: boolean) => void;
   setAppLanguage: (lang: Language) => void;
+  setPlaybackOrigin: (origin: PlaybackOrigin) => void;
+  reorderPlaylists: (fromIndex: number, toIndex: number) => void;
   setRadioActive: (active: boolean) => void;
   setRadioSeedTrackId: (id: string | null) => void;
   appendRadioSessionTrack: (id: string) => void;
@@ -133,6 +139,7 @@ export const useAppStore = create<AppState>()(
       crossfadeDuration: 0,
       showAlbumCovers: true,
       appLanguage: 'es' as Language,
+      playbackOrigin: null,
       radioActive: false,
       radioSeedTrackId: null,
       radioSessionTrackIds: [],
@@ -169,6 +176,12 @@ export const useAppStore = create<AppState>()(
           );
           return { libraryTracks: [...state.libraryTracks, ...newTracks] };
         }),
+      updateLibraryTrack: (id, updates) =>
+        set((state) => ({
+          libraryTracks: state.libraryTracks.map((t) =>
+            t.id === id ? { ...t, ...updates } : t
+          ),
+        })),
       setQueue: (queue) => set({ queue }),
       appendToQueue: (track) =>
         set((state) => {
@@ -252,6 +265,14 @@ export const useAppStore = create<AppState>()(
       setCrossfadeDuration: (crossfadeDuration) => set({ crossfadeDuration }),
       setShowAlbumCovers: (showAlbumCovers) => set({ showAlbumCovers }),
       setAppLanguage: (appLanguage) => set({ appLanguage }),
+      setPlaybackOrigin: (playbackOrigin) => set({ playbackOrigin }),
+      reorderPlaylists: (fromIndex, toIndex) =>
+        set((state) => {
+          const next = [...state.playlists]
+          const [moved] = next.splice(fromIndex, 1)
+          next.splice(toIndex, 0, moved)
+          return { playlists: next }
+        }),
       setRadioActive: (radioActive) => set({ radioActive }),
       setRadioSeedTrackId: (radioSeedTrackId) => set({ radioSeedTrackId }),
       appendRadioSessionTrack: (id) =>
@@ -320,9 +341,6 @@ export const useAppStore = create<AppState>()(
           discordRpcEnabled: state.discordRpcEnabled,
           crossfadeDuration: state.crossfadeDuration,
           showAlbumCovers: state.showAlbumCovers,
-          radioActive: state.radioActive,
-          radioSeedTrackId: state.radioSeedTrackId,
-          radioSessionTrackIds: state.radioSessionTrackIds,
           radioDownloadedTrackIds: state.radioDownloadedTrackIds,
           appLanguage: state.appLanguage,
         };

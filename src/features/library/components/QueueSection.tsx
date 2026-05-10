@@ -151,6 +151,7 @@ export function QueueSection() {
   const played = shuffleEnabled ? [] : queue.slice(0, currentQueueIndex);
 
   const handlePlay = async (track: Track) => {
+    useAppStore.getState().setPlaybackOrigin('queue');
     await playerOrchestrator.playFromQueue(track, queue);
   };
 

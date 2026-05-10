@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import React, { type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { ActiveView } from "./AppLayout";
 import { useAppStore } from "../../app/store/useAppStore";
 import { localPathToFileUri } from "../../shared/utils/local-file-uri";
@@ -126,8 +127,19 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
   const t = useTranslation();
   const libraryCount = useAppStore((s) => s.libraryTracks.length);
   const playlists = useAppStore((s) => s.playlists);
+  const reorderPlaylists = useAppStore((s) => s.reorderPlaylists);
+
+  const dragIndexRef = React.useRef<number | null>(null);
+  const [dropTarget, setDropTarget] = React.useState<number | null>(null);
+  const [reorderMode, setReorderMode] = React.useState(false);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [editName, setEditName] = React.useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = React.useState<string | null>(null);
+  const updatePlaylist = useAppStore((s) => s.updatePlaylist);
+  const deletePlaylist = useAppStore((s) => s.deletePlaylist);
 
   return (
+    <>
     <aside className="relative z-10 hidden w-64 shrink-0 flex-col rounded-xl border border-zinc-800/60 bg-black/50 backdrop-blur-md md:flex">
       {/* Header */}
       <div className="px-5 pt-7 pb-6 shrink-0">
@@ -201,33 +213,88 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
             <p className="text-[10px] font-medium uppercase tracking-widest text-zinc-700">
               {t.playlists}
             </p>
-            <button
-              onClick={onCreatePlaylist}
-              aria-label="Create playlist"
-              className="flex h-5 w-5 items-center justify-center rounded text-zinc-600 hover:text-zinc-300 hover:bg-zinc-800 transition-colors"
-            >
-              <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
-                <path d="M8 1.5a.5.5 0 0 1 .5.5v5.5H14a.5.5 0 0 1 0 1H8.5V14a.5.5 0 0 1-1 0V8.5H2a.5.5 0 0 1 0-1h5.5V2a.5.5 0 0 1 .5-.5z" />
-              </svg>
-            </button>
+            <div className="flex items-center gap-1">
+              {playlists.length > 1 && (
+                <button
+                  onClick={() => setReorderMode(!reorderMode)}
+                  aria-label="Reorder playlists"
+                  className={[
+                    "flex h-5 w-5 items-center justify-center rounded transition-colors",
+                    reorderMode ? "text-zinc-300 bg-zinc-800" : "text-zinc-600 hover:text-zinc-300 hover:bg-zinc-800",
+                  ].join(" ")}
+                >
+                  <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M12.146.146a.5.5 0 0 1 .708 0l3 3a.5.5 0 0 1 0 .708l-10 10a.5.5 0 0 1-.168.11l-5 2a.5.5 0 0 1-.65-.65l2-5a.5.5 0 0 1 .11-.168l10-10zM11.207 2.5 13.5 4.793 14.793 3.5 12.5 1.207 11.207 2.5zm1.586 3L10.5 3.207 4 9.707V10h.5a.5.5 0 0 1 .5.5v.5h.5a.5.5 0 0 1 .5.5v.5h.293l6.5-6.5zm-9.761 5.175-.106.106-1.528 3.821 3.821-1.528.106-.106A.5.5 0 0 1 5 12.5V12h-.5a.5.5 0 0 1-.5-.5V11h-.5a.5.5 0 0 1-.468-.325z" />
+                  </svg>
+                </button>
+              )}
+              <button
+                onClick={onCreatePlaylist}
+                aria-label="Create playlist"
+                className="flex h-5 w-5 items-center justify-center rounded text-zinc-600 hover:text-zinc-300 hover:bg-zinc-800 transition-colors"
+              >
+                <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M8 1.5a.5.5 0 0 1 .5.5v5.5H14a.5.5 0 0 1 0 1H8.5V14a.5.5 0 0 1-1 0V8.5H2a.5.5 0 0 1 0-1h5.5V2a.5.5 0 0 1 .5-.5z" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           {playlists.length === 0 ? (
             <p className="px-3 text-[11px] text-zinc-700 italic">{t.noPlaylistsYet}</p>
           ) : (
             <div className="space-y-0.5">
-              {playlists.map((pl) => {
+              {playlists.map((pl, idx) => {
                 const isActive = activeView === "playlist-detail" && activePlaylistId === pl.id;
+                const isDragOver = dropTarget === idx && dragIndexRef.current !== idx;
+                const isDragging = dragIndexRef.current === idx;
                 return (
                   <div
                     key={pl.id}
                     role="button"
+                    draggable={reorderMode}
+                    onDragStart={reorderMode ? (e) => {
+                      dragIndexRef.current = idx;
+                      e.dataTransfer.effectAllowed = 'move';
+                    } : undefined}
+                    onDragOver={reorderMode ? (e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                      setDropTarget(idx);
+                    } : undefined}
+                    onDragLeave={reorderMode ? () => { if (dropTarget === idx) setDropTarget(null); } : undefined}
+                    onDrop={reorderMode ? (e) => {
+                      e.preventDefault();
+                      const from = dragIndexRef.current;
+                      if (from !== null && from !== idx) reorderPlaylists(from, idx);
+                      dragIndexRef.current = null;
+                      setDropTarget(null);
+                    } : undefined}
+                    onDragEnd={reorderMode ? () => { dragIndexRef.current = null; setDropTarget(null); } : undefined}
                     onClick={() => onPlaylistSelect(pl.id)}
                     className={[
-                      "flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors duration-100 select-none cursor-pointer",
+                      "relative flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors duration-100 select-none cursor-pointer",
                       isActive ? "bg-zinc-900 text-white" : "text-zinc-500 hover:text-zinc-300",
+                      isDragging ? "opacity-40" : "",
                     ].join(" ")}
                   >
+                    {/* Drop indicator line */}
+                    {isDragOver && (
+                      <span className="absolute -top-px left-3 right-3 h-0.5 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
+                    )}
+
+                    {/* Drag handle — visible in reorder mode */}
+                    <span className={[
+                      "overflow-hidden flex items-center justify-center shrink-0 cursor-grab active:cursor-grabbing text-zinc-600 transition-all duration-150",
+                      reorderMode ? "w-4 mr-0" : "w-0 -mr-2.5",
+                    ].join(" ")}>
+                      <svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor" aria-hidden>
+                        <circle cx="2" cy="2" r="1" /><circle cx="6" cy="2" r="1" />
+                        <circle cx="2" cy="6" r="1" /><circle cx="6" cy="6" r="1" />
+                        <circle cx="2" cy="10" r="1" /><circle cx="6" cy="10" r="1" />
+                      </svg>
+                    </span>
+
                     {/* Mini cover */}
                     <div className="h-6 w-6 shrink-0 rounded overflow-hidden bg-zinc-800 flex items-center justify-center">
                       {pl.coverPath ? (
@@ -243,11 +310,50 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
                       )}
                     </div>
 
-                    <span className="font-medium tracking-tight flex-1 truncate">{pl.name}</span>
-
-                    {isActive && (
-                      <span className="ml-auto h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--accent)' }} />
+                    {reorderMode && editingId === pl.id ? (
+                      <input
+                        autoFocus
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        onBlur={() => {
+                          const trimmed = editName.trim();
+                          if (trimmed && trimmed !== pl.name) updatePlaylist(pl.id, { name: trimmed });
+                          setEditingId(null);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+                          if (e.key === 'Escape') setEditingId(null);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex-1 min-w-0 bg-zinc-800 text-white text-sm font-medium tracking-tight rounded px-1.5 py-0.5 outline-none border border-zinc-600 focus:border-zinc-400"
+                      />
+                    ) : (
+                      <span
+                        className="font-medium tracking-tight flex-1 truncate"
+                        onDoubleClick={reorderMode ? (e) => {
+                          e.stopPropagation();
+                          setEditingId(pl.id);
+                          setEditName(pl.name);
+                        } : undefined}
+                      >
+                        {pl.name}
+                      </span>
                     )}
+
+                    {reorderMode ? (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setConfirmDeleteId(pl.id); }}
+                        className="ml-auto shrink-0 text-zinc-700 hover:text-red-400 transition-colors"
+                        aria-label="Delete playlist"
+                      >
+                        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+                          <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6z" />
+                          <path fillRule="evenodd" d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H5.5l1-1h3l1 1h2a1 1 0 0 1 1 1v1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118zM2.5 3V2h11v1h-11z" />
+                        </svg>
+                      </button>
+                    ) : isActive ? (
+                      <span className="ml-auto h-1.5 w-1.5 rounded-full shrink-0" style={{ backgroundColor: 'var(--accent)' }} />
+                    ) : null}
                   </div>
                 );
               })}
@@ -284,5 +390,45 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
         </p>
       </div>
     </aside>
+
+    {/* Delete confirmation modal — portal to body so it centers on the full screen */}
+    {confirmDeleteId && createPortal(
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm"
+        onClick={() => setConfirmDeleteId(null)}
+      >
+        <div
+          className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 max-w-sm w-full mx-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h3 className="text-white text-sm font-semibold mb-2">{t.deletePlaylist}</h3>
+          <p className="text-zinc-400 text-sm mb-5">
+            {t.deletePlaylistConfirm(playlists.find((p) => p.id === confirmDeleteId)?.name ?? '')}
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              onClick={() => setConfirmDeleteId(null)}
+              className="px-3 py-1.5 text-sm rounded-lg border border-zinc-800 text-zinc-500 hover:border-zinc-600 hover:text-white transition-colors"
+            >
+              {t.cancel}
+            </button>
+            <button
+              onClick={() => {
+                const remaining = playlists.length - 1;
+                deletePlaylist(confirmDeleteId);
+                setConfirmDeleteId(null);
+                if (remaining < 2) setReorderMode(false);
+                if (activePlaylistId === confirmDeleteId) onViewChange('library');
+              }}
+              className="px-3 py-1.5 text-sm rounded-lg bg-red-600 text-white hover:bg-red-500 transition-colors"
+            >
+              {t.deletePlaylist}
+            </button>
+          </div>
+        </div>
+      </div>,
+      document.body
+    )}
+    </>
   );
 }

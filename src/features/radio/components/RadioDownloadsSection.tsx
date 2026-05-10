@@ -65,6 +65,7 @@ export function RadioDownloadsSection({ onBack }: Props) {
   }, [libraryTracks, radioDownloadedTrackIds, sort])
 
   const handlePlay = (track: Track) => {
+    useAppStore.getState().setPlaybackOrigin('radio')
     void playerOrchestrator.playFromQueue(track, tracks)
   }
 

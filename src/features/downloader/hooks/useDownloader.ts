@@ -183,6 +183,15 @@ export function useDownloader() {
     setState(IDLE_STATE)
   }, [api])
 
+  const startBatchUrls = useCallback(async (urls: string[]) => {
+    activeOwnerId = instanceId
+    pendingImports.current = []
+    pendingPlaylistId.current = null
+    setState({ ...IDLE_STATE, status: 'downloading' })
+    const dir = await window.downloadAPI.getMusicDir()
+    api.startBatchUrls(urls, dir)
+  }, [api, instanceId])
+
   const reset = useCallback(() => {
     activeOwnerId = null
     pendingImports.current = []
@@ -190,5 +199,5 @@ export function useDownloader() {
     setState(IDLE_STATE)
   }, [])
 
-  return { state, start, startSpotify, cancel, reset }
+  return { state, start, startSpotify, startBatchUrls, cancel, reset }
 }

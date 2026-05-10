@@ -316,6 +316,12 @@ export default function AppLayout() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [discordRpcEnabled])
 
+  // Re-scan music dir when returning to library (catches album downloads done while away)
+  useEffect(() => {
+    if (activeView === 'library') void scanAndImportDir()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeView])
+
   // Register/unregister global shortcut when key or enabled state changes
   useEffect(() => {
     if (voiceSearchEnabled) {

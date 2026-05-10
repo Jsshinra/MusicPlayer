@@ -100,6 +100,7 @@ export function useLocalLibrary(): UseLocalLibraryResult {
 
   const playTrackFromLibrary = useCallback(
     async (track: Track) => {
+      useAppStore.getState().setPlaybackOrigin('library');
       await playerOrchestrator.playFromQueue(track, tracks);
     },
     [tracks]
@@ -107,6 +108,7 @@ export function useLocalLibrary(): UseLocalLibraryResult {
 
   const playTrackFromPool = useCallback(
     async (track: Track, pool: Track[]) => {
+      useAppStore.getState().setPlaybackOrigin('library');
       await playerOrchestrator.playFromQueue(track, pool);
     },
     []

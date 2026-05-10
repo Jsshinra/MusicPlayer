@@ -24,6 +24,7 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
   const playbackState = useAppStore((s) => s.playbackState);
   const appendToQueue = useAppStore((s) => s.appendToQueue);
 
+
   const playlist = playlists.find((p) => p.id === playlistId);
 
   const tracks = useMemo(() => {
@@ -46,6 +47,7 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
 
   const handlePlayAll = async () => {
     if (tracks.length === 0) return;
+    useAppStore.getState().setPlaybackOrigin('playlist');
     await playerOrchestrator.playFromQueue(tracks[0], tracks);
   };
 
@@ -200,7 +202,7 @@ export function PlaylistDetailView({ playlistId, onBack }: Props) {
                     <button
                       type="button"
                       className="min-w-0 flex-1 text-left"
-                      onClick={() => void playerOrchestrator.playFromQueue(track, tracks)}
+                      onClick={() => { useAppStore.getState().setPlaybackOrigin('playlist'); void playerOrchestrator.playFromQueue(track, tracks); }}
                     >
                       <span className={[
                         "block truncate text-sm font-medium leading-tight",

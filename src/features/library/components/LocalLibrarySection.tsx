@@ -3,6 +3,7 @@ import { useAppStore } from "../../../app/store/useAppStore";
 import { useLocalLibrary } from "../hooks/useLocalLibrary";
 import type { Track } from "../../../shared/types/music";
 import { formatMsToClock } from "../../../shared/utils/format-time";
+import { localPathToFileUri } from "../../../shared/utils/local-file-uri";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { AddToPlaylistButton } from "../../../shared/components/AddToPlaylistButton";
 
@@ -118,6 +119,81 @@ function ArtistCard({ name, trackCount, artwork, onClick }: ArtistCardProps) {
     </button>
   );
 }
+
+/* ── Album card ───────────────────────────────────────────── */
+
+interface AlbumCardProps {
+  name: string;
+  artist: string;
+  trackCount: number;
+  artwork?: string;
+  onClick: () => void;
+}
+
+function AlbumCard({ name, artist, trackCount, artwork, onClick }: AlbumCardProps) {
+  const t = useTranslation();
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex flex-col items-center gap-3 rounded-xl p-4 text-center transition-colors hover:bg-zinc-800/50"
+    >
+      <div className="relative h-24 w-24 overflow-hidden rounded-lg bg-zinc-800 flex items-center justify-center shrink-0">
+        {artwork ? (
+          <img
+            src={artwork}
+            alt={name}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <span className="text-zinc-600">
+            <IconMusicNote />
+          </span>
+        )}
+      </div>
+      <div className="min-w-0 w-full">
+        <p className="truncate text-sm font-medium text-zinc-200 group-hover:text-white transition-colors">
+          {name}
+        </p>
+        <p className="truncate text-xs text-zinc-500 mt-0.5">{artist}</p>
+        <p className="text-xs text-zinc-600 mt-0.5">
+          {t.songCount(trackCount)}
+        </p>
+      </div>
+    </button>
+  );
+}
+
+/* ── Album title matching ─────────────────────────────────── */
+
+function normalizeForMatch(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/\(.*?\)|\[.*?\]/g, "")
+    .replace(/[^a-z0-9\s]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isTrackOwned(ytTitle: string, ownedTracks: Track[]): boolean {
+  const normalYt = normalizeForMatch(ytTitle);
+  return ownedTracks.some((t) => {
+    const normalOwned = normalizeForMatch(t.title);
+    return normalYt.includes(normalOwned) || normalOwned.includes(normalYt);
+  });
+}
+
+/* ── Album completion state ───────────────────────────────── */
+
+type AlbumCompletionState =
+  | { status: "idle" }
+  | { status: "searching" }
+  | { status: "found"; ytTracks: AlbumTrackInfo[]; missingTracks: { title: string }[] }
+  | { status: "not-found" }
+  | { status: "downloading"; total: number }
+  | { status: "done"; downloaded: number }
+  | { status: "error"; message: string };
 
 /* ── Track row ─────────────────────────────────────────────── */
 
@@ -298,7 +374,7 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
 
 /* ── Main section ──────────────────────────────────────────── */
 
-type LibraryTab = "songs" | "artists";
+type LibraryTab = "songs" | "artists" | "albums";
 
 export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => void }) {
   const t = useTranslation();
@@ -317,6 +393,12 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
   const dragCounterRef = useRef(0);
   const [activeTab, setActiveTab] = useState<LibraryTab>("songs");
   const [selectedArtist, setSelectedArtist] = useState<string | null>(null);
+  const [selectedAlbum, setSelectedAlbum] = useState<string | null>(null);
+  const [albumCompletion, setAlbumCompletion] = useState<AlbumCompletionState>({ status: "idle" });
+  const [albumDownloadCount, setAlbumDownloadCount] = useState(0);
+  const albumDownloadActiveRef = useRef(false);
+  const albumDownloadCountRef = useRef(0);
+  const albumDownloadAlbumRef = useRef<string | null>(null);
   const showToast = (message: string) => onToast?.(message);
 
   const handleDragEnter = (e: DragEvent<HTMLElement>) => {
@@ -371,7 +453,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
         tracks: artistTracks,
         artwork: artistTracks.find((t) => t.artworkUrl)?.artworkUrl,
       }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => b.tracks.length - a.tracks.length);
   }, [tracks]);
 
   const artistTracks = useMemo(() => {
@@ -381,6 +463,119 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
     );
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tracks, selectedArtist, t.unknownArtist]);
+
+  const albumGroups = useMemo(() => {
+    const map = new Map<string, Track[]>();
+    for (const track of tracks) {
+      if (!track.album?.trim()) continue;
+      const key = track.album.trim();
+      const existing = map.get(key);
+      if (existing) existing.push(track);
+      else map.set(key, [track]);
+    }
+    return Array.from(map.entries())
+      .filter(([name, albumTracks]) =>
+        albumTracks.length > 1 ||
+        normalizeForMatch(albumTracks[0].title) !== normalizeForMatch(name)
+      )
+      .map(([name, albumTracks]) => ({
+        name,
+        tracks: albumTracks,
+        artist: primaryArtist(albumTracks[0].artist, t.unknownArtist),
+        artwork: albumTracks.find((tr) => tr.artworkUrl)?.artworkUrl,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [tracks, t.unknownArtist]);
+
+  const albumTracks = useMemo(() => {
+    if (!selectedAlbum) return [];
+    return tracks.filter((track) => track.album?.trim() === selectedAlbum);
+  }, [tracks, selectedAlbum]);
+
+  const albumArtist = useMemo(() => {
+    if (!selectedAlbum || albumTracks.length === 0) return "";
+    return primaryArtist(albumTracks[0].artist, t.unknownArtist);
+  }, [selectedAlbum, albumTracks, t.unknownArtist]);
+
+  const handleCompleteAlbum = async () => {
+    if (!selectedAlbum || !albumArtist) return;
+    setAlbumCompletion({ status: "searching" });
+    try {
+      const ytTracks = await window.downloadAPI.searchAlbumTracklist(albumArtist, selectedAlbum);
+      if (ytTracks.length === 0) {
+        setAlbumCompletion({ status: "not-found" });
+        return;
+      }
+      const artistLower = albumArtist.toLowerCase();
+      const artistLibrary = tracks.filter(
+        (tr) => (tr.artist ?? "").toLowerCase().includes(artistLower)
+      );
+      const missingTracks = ytTracks
+        .filter((yt) => !isTrackOwned(yt.title, artistLibrary))
+        .map((yt) => ({ title: yt.title }));
+      setAlbumCompletion({ status: "found", ytTracks, missingTracks });
+    } catch {
+      setAlbumCompletion({ status: "error", message: "Search failed" });
+    }
+  };
+
+  const handleDownloadMissing = async () => {
+    if (albumCompletion.status !== "found" || albumCompletion.missingTracks.length === 0) return;
+    albumDownloadActiveRef.current = true;
+    albumDownloadCountRef.current = 0;
+    albumDownloadAlbumRef.current = selectedAlbum;
+    setAlbumDownloadCount(0);
+    setAlbumCompletion({ status: "downloading", total: albumCompletion.missingTracks.length });
+    const queries = albumCompletion.missingTracks.map(
+      (mt) => `ytsearch1:${albumArtist} - ${mt.title}`
+    );
+    const dir = await window.downloadAPI.getMusicDir();
+    window.downloadAPI.startBatchUrls(queries, dir);
+  };
+
+  // Album download event listeners (set up once on mount)
+  useEffect(() => {
+    window.downloadAPI.onDone(({ filePath }) => {
+      if (!albumDownloadActiveRef.current) return;
+      albumDownloadCountRef.current++;
+      setAlbumDownloadCount(albumDownloadCountRef.current);
+      const albumName = albumDownloadAlbumRef.current;
+      window.libraryAPI.importFromPath(filePath).then((meta) => {
+        const track: Track = {
+          id: `local-${meta.path}`,
+          source: "local",
+          title: meta.title,
+          artist: meta.artist,
+          album: albumName || meta.album,
+          durationMs: meta.durationMs,
+          uri: localPathToFileUri(meta.path),
+          localPath: meta.path,
+          artworkUrl: meta.artworkPath ? localPathToFileUri(meta.artworkPath) : undefined,
+          youtubeId: meta.youtubeId,
+        };
+        useAppStore.getState().appendLibraryTracks([track]);
+      }).catch(() => {});
+    });
+
+    window.downloadAPI.onBatchDone(() => {
+      if (!albumDownloadActiveRef.current) return;
+      albumDownloadActiveRef.current = false;
+      setAlbumCompletion({ status: "done", downloaded: albumDownloadCountRef.current });
+    });
+
+    window.downloadAPI.onError(({ message }) => {
+      if (!albumDownloadActiveRef.current) return;
+      albumDownloadActiveRef.current = false;
+      if (albumDownloadCountRef.current > 0) {
+        setAlbumCompletion({ status: "done", downloaded: albumDownloadCountRef.current });
+      } else {
+        setAlbumCompletion({ status: "error", message });
+      }
+    });
+
+    return () => { albumDownloadActiveRef.current = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -394,10 +589,11 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // When switching tabs, reset artist selection and search
   const handleTabChange = (tab: LibraryTab) => {
     setActiveTab(tab);
     setSelectedArtist(null);
+    setSelectedAlbum(null);
+    setAlbumCompletion({ status: "idle" });
     setQuery("");
   };
 
@@ -435,6 +631,22 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                 {selectedArtist}
               </h2>
             </div>
+          ) : activeTab === "albums" && selectedAlbum ? (
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { setSelectedAlbum(null); setAlbumCompletion({ status: "idle" }); }}
+                className="flex items-center gap-1 text-zinc-500 hover:text-white transition-colors"
+                aria-label="Back to albums"
+              >
+                <IconChevronLeft />
+                <span className="text-xs">{t.backToAlbums}</span>
+              </button>
+              <span className="text-zinc-700">/</span>
+              <h2 className="text-base font-semibold tracking-tight text-white truncate max-w-[200px]">
+                {selectedAlbum}
+              </h2>
+            </div>
           ) : (
             <h2 className="text-base font-semibold tracking-tight text-white">
               {t.library}
@@ -447,6 +659,10 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
               ? t.trackCount(artistTracks.length)
               : activeTab === "artists"
               ? t.artistCount(artistGroups.length)
+              : activeTab === "albums" && selectedAlbum
+              ? `${albumArtist} · ${t.trackCount(albumTracks.length)}`
+              : activeTab === "albums"
+              ? t.albumCount(albumGroups.length)
               : t.trackCount(tracks.length)}
           </p>
         </div>
@@ -478,6 +694,18 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                 ].join(" ")}
               >
                 {t.artists}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabChange("albums")}
+                className={[
+                  "rounded px-3 py-1 text-xs font-medium transition-colors",
+                  activeTab === "albums"
+                    ? "bg-zinc-700 text-white"
+                    : "text-zinc-500 hover:text-zinc-300",
+                ].join(" ")}
+              >
+                {t.albums}
               </button>
             </div>
           )}
@@ -535,6 +763,211 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                 showCovers={showAlbumCovers}
                 unknownArtist={t.unknownArtist}
                 onPlay={(tr) => void playTrackFromPool(tr, artistTracks)}
+                onRemove={(tr) => { void removeTrackFromLibrary(tr); showToast(t.removedFromLibrary(tr.title)); }}
+                onAddToQueue={(tr) => { appendToQueue(tr); showToast(t.addedToQueue(tr.title)); }}
+                onToast={showToast}
+              />
+            ))}
+          </ul>
+        </>
+      )}
+
+      {/* ── Albums grid view ── */}
+      {activeTab === "albums" && !selectedAlbum && (
+        <>
+          {albumGroups.length === 0 ? (
+            tracks.length === 0 ? (
+              <EmptyState onAdd={() => void pickAndImport()} />
+            ) : (
+              <div className="flex flex-col items-center justify-center py-14 text-center">
+                <p className="text-sm text-zinc-500">{t.noTracksImported}</p>
+              </div>
+            )
+          ) : (
+            <div className="grid grid-cols-3 gap-1 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+              {albumGroups.map((album) => (
+                <AlbumCard
+                  key={album.name}
+                  name={album.name}
+                  artist={album.artist}
+                  trackCount={album.tracks.length}
+                  artwork={album.artwork}
+                  onClick={() => setSelectedAlbum(album.name)}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ── Album detail view ── */}
+      {activeTab === "albums" && selectedAlbum && (
+        <>
+          {/* Complete album section */}
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {albumCompletion.status === "idle" && (
+              <button
+                type="button"
+                onClick={() => void handleCompleteAlbum()}
+                className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-400 transition-colors hover:border-zinc-700 hover:text-white"
+              >
+                <IconAdd />
+                {t.completeAlbum}
+              </button>
+            )}
+            {albumCompletion.status === "searching" && (
+              <span className="flex items-center gap-2 text-xs text-zinc-500">
+                <svg className="animate-spin shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+                </svg>
+                {t.searchingAlbum}
+              </span>
+            )}
+            {albumCompletion.status === "not-found" && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-zinc-500">{t.albumNotFound}</span>
+                <button
+                  type="button"
+                  onClick={() => setAlbumCompletion({ status: "idle" })}
+                  className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors"
+                >
+                  {t.cancel}
+                </button>
+              </div>
+            )}
+            {albumCompletion.status === "found" && (
+              <div className="flex items-center gap-2">
+                {albumCompletion.missingTracks.length === 0 ? (
+                  <>
+                    <span className="text-xs text-green-400">{t.allTracksOwned}</span>
+                    <button
+                      type="button"
+                      onClick={() => setAlbumCompletion({ status: "idle" })}
+                      className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors"
+                    >
+                      OK
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-xs text-zinc-500">
+                      {t.albumTracksOwned(albumCompletion.ytTracks.length - albumCompletion.missingTracks.length, albumCompletion.ytTracks.length)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleDownloadMissing}
+                      className="rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-zinc-200 transition-colors"
+                    >
+                      {t.downloadMissing(albumCompletion.missingTracks.length)}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAlbumCompletion({ status: "idle" })}
+                      className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors"
+                    >
+                      {t.cancel}
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+            {albumCompletion.status === "downloading" && (
+              <span className="flex items-center gap-2 text-xs text-zinc-500">
+                <svg className="animate-spin shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+                </svg>
+                {albumDownloadCount > 0
+                  ? t.albumDownloading(albumDownloadCount, albumCompletion.total)
+                  : t.searchingAlbum.replace("…", "...")}
+              </span>
+            )}
+            {albumCompletion.status === "done" && (
+              <div className="flex items-center gap-2">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" className="text-green-400 shrink-0">
+                  <path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"/>
+                </svg>
+                <span className="text-xs text-green-400">{t.albumDownloadDone(albumCompletion.downloaded)}</span>
+                <button
+                  type="button"
+                  onClick={() => setAlbumCompletion({ status: "idle" })}
+                  className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors"
+                >
+                  OK
+                </button>
+              </div>
+            )}
+            {albumCompletion.status === "error" && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-red-400">{albumCompletion.message}</span>
+                <button
+                  type="button"
+                  onClick={() => setAlbumCompletion({ status: "idle" })}
+                  className="text-xs text-zinc-600 underline underline-offset-4 hover:text-zinc-300 transition-colors"
+                >
+                  OK
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* YouTube tracklist preview */}
+          {albumCompletion.status === "found" && albumCompletion.missingTracks.length > 0 && (
+            <div className="mb-4 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
+              <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-zinc-600">
+                YouTube
+              </p>
+              <ul className="space-y-1">
+                {albumCompletion.ytTracks.map((yt) => {
+                  const artistLower = albumArtist.toLowerCase();
+                  const artistLibrary = tracks.filter(
+                    (tr) => (tr.artist ?? "").toLowerCase().includes(artistLower)
+                  );
+                  const owned = isTrackOwned(yt.title, artistLibrary);
+                  return (
+                    <li key={yt.id} className="flex items-center gap-2 text-xs">
+                      {owned ? (
+                        <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" className="text-green-400 shrink-0">
+                          <path d="M13.854 3.646a.5.5 0 0 1 0 .708l-7 7a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6.5 10.293l6.646-6.647a.5.5 0 0 1 .708 0z"/>
+                        </svg>
+                      ) : (
+                        <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor" className="text-zinc-600 shrink-0">
+                          <path d="M8 1.5a.5.5 0 0 1 .5.5v5.5H14a.5.5 0 0 1 0 1H8.5V14a.5.5 0 0 1-1 0V8.5H2a.5.5 0 0 1 0-1h5.5V2a.5.5 0 0 1 .5-.5z" />
+                        </svg>
+                      )}
+                      <span className={owned ? "text-zinc-500" : "text-zinc-300"}>
+                        {yt.title}
+                      </span>
+                      {yt.duration != null && (
+                        <span className="ml-auto text-zinc-700 tabular-nums">
+                          {formatMsToClock(yt.duration * 1000)}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+
+          {/* Album track list */}
+          <div className="mb-1 flex items-center gap-3 px-3">
+            <span className="w-6" />
+            <span className="flex-1 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
+              {t.titleColumn}
+            </span>
+          </div>
+          <ul className="space-y-px">
+            {albumTracks.map((track, index) => (
+              <TrackRow
+                key={track.id}
+                track={track}
+                index={index}
+                isCurrentTrack={currentTrack?.id === track.id}
+                playbackState={playbackState}
+                compact={uiDensity === "compact"}
+                showCovers={showAlbumCovers}
+                unknownArtist={t.unknownArtist}
+                onPlay={(tr) => void playTrackFromPool(tr, albumTracks)}
                 onRemove={(tr) => { void removeTrackFromLibrary(tr); showToast(t.removedFromLibrary(tr.title)); }}
                 onAddToQueue={(tr) => { appendToQueue(tr); showToast(t.addedToQueue(tr.title)); }}
                 onToast={showToast}

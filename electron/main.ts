@@ -8,7 +8,9 @@ import {
   checkDependencies,
   searchYoutube,
   searchYoutubePlaylists,
+  searchAlbumTracklist,
   startSpotifyDownload,
+  startBatchUrlDownload,
 } from './downloader'
 import { startMixDownload, cancelMix } from './mix-handler'
 import { getRadioMixIds, resolveSeedYoutubeId, downloadRadioTrack, cancelRadio } from './radio-handler'
@@ -307,10 +309,20 @@ ipcMain.handle('download:search-playlists', (_e, { query, count }: { query: stri
 
 ipcMain.handle('download:get-music-dir', () => getMusicAppDir())
 
+ipcMain.handle('download:search-album-tracklist', (_e, { artist, album }: { artist: string; album: string }) =>
+  searchAlbumTracklist(artist, album)
+)
+
 ipcMain.on('download:start', async (_event, { url, outputDir }: { url: string; outputDir: string }) => {
   if (!win) return
   try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
   await startDownload({ url, outputDir }, win)
+})
+
+ipcMain.on('download:start-batch-urls', (_event, { urls, outputDir }: { urls: string[]; outputDir: string }) => {
+  if (!win) return
+  try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
+  startBatchUrlDownload(urls, outputDir, win)
 })
 
 ipcMain.on('download:cancel', () => cancelDownload())

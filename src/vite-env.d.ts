@@ -39,6 +39,13 @@ interface YoutubePlaylistResult {
   channel: string
 }
 
+interface AlbumTrackInfo {
+  id: string
+  title: string
+  url: string
+  duration: number | null
+}
+
 interface MiniPlayerState {
   title: string
   artist: string
@@ -151,8 +158,10 @@ interface Window {
     getMusicDir(): Promise<string>
     search(query: string, count: number): Promise<YoutubeSearchResult[]>
     searchPlaylists(query: string, count: number): Promise<YoutubePlaylistResult[]>
+    searchAlbumTracklist(artist: string, album: string): Promise<AlbumTrackInfo[]>
     start(url: string, outputDir: string): void
     startSpotify(tracks: SpotifyTrack[], outputDir: string): void
+    startBatchUrls(urls: string[], outputDir: string): void
     cancel(): void
     onProgress(cb: (data: { percent: number; speed: string; eta: string; playlistIndex?: number; playlistCount?: number }) => void): void
     onDone(cb: (data: { filePath: string }) => void): void

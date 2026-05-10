@@ -30,8 +30,20 @@ type Translations = {
   addSongs: string
   songs: string
   artists: string
+  albums: string
   titleColumn: string
   backToArtists: string
+  backToAlbums: string
+  unknownAlbum: string
+  albumCount: (n: number) => string
+  completeAlbum: string
+  searchingAlbum: string
+  albumNotFound: string
+  allTracksOwned: string
+  downloadMissing: (n: number) => string
+  albumDownloading: (done: number, total: number) => string
+  albumDownloadDone: (n: number) => string
+  albumTracksOwned: (owned: number, total: number) => string
   noTracksImported: string
   noSongsYet: string
   addFirstSong: string
@@ -63,6 +75,7 @@ type Translations = {
   playlist: string
   playAll: string
   deletePlaylist: string
+  deletePlaylistConfirm: (name: string) => string
   noSongsInPlaylist: string
   playlistNotFound: string
   change: string
@@ -206,8 +219,20 @@ const es: Translations = {
   addSongs: 'Agregar canciones',
   songs: 'Canciones',
   artists: 'Artistas',
+  albums: 'Álbumes',
   titleColumn: 'Título',
   backToArtists: 'Artistas',
+  backToAlbums: 'Álbumes',
+  unknownAlbum: 'Álbum desconocido',
+  albumCount: (n) => `${n} ${n === 1 ? 'álbum' : 'álbumes'}`,
+  completeAlbum: 'Completar álbum',
+  searchingAlbum: 'Buscando álbum en YouTube…',
+  albumNotFound: 'No se encontró el álbum en YouTube',
+  allTracksOwned: 'Ya tenés todas las canciones',
+  downloadMissing: (n) => `Descargar ${n} ${n === 1 ? 'faltante' : 'faltantes'}`,
+  albumDownloading: (done, total) => `Descargando… ${done} de ${total}`,
+  albumDownloadDone: (n) => `${n} ${n === 1 ? 'canción descargada' : 'canciones descargadas'}`,
+  albumTracksOwned: (owned, total) => `${owned} de ${total} en tu biblioteca`,
   noTracksImported: 'Sin canciones importadas',
   noSongsYet: 'Aún no hay canciones',
   addFirstSong: 'Agrega tu primera canción',
@@ -239,6 +264,7 @@ const es: Translations = {
   playlist: 'Playlist',
   playAll: 'Reproducir todo',
   deletePlaylist: 'Eliminar playlist',
+  deletePlaylistConfirm: (name) => `¿Eliminar "${name}"? Esta acción no se puede deshacer.`,
   noSongsInPlaylist: 'No hay canciones en esta playlist',
   playlistNotFound: 'Playlist no encontrada',
   change: 'Cambiar',
@@ -381,8 +407,20 @@ const en: Translations = {
   addSongs: 'Add songs',
   songs: 'Songs',
   artists: 'Artists',
+  albums: 'Albums',
   titleColumn: 'Title',
   backToArtists: 'Artists',
+  backToAlbums: 'Albums',
+  unknownAlbum: 'Unknown album',
+  albumCount: (n) => `${n} album${n === 1 ? '' : 's'}`,
+  completeAlbum: 'Complete album',
+  searchingAlbum: 'Searching album on YouTube…',
+  albumNotFound: 'Album not found on YouTube',
+  allTracksOwned: 'You already have all tracks',
+  downloadMissing: (n) => `Download ${n} missing`,
+  albumDownloading: (done, total) => `Downloading… ${done} of ${total}`,
+  albumDownloadDone: (n) => `${n} ${n === 1 ? 'song' : 'songs'} downloaded`,
+  albumTracksOwned: (owned, total) => `${owned} of ${total} in your library`,
   noTracksImported: 'No tracks imported',
   noSongsYet: 'No songs imported yet',
   addFirstSong: 'Add your first song',
@@ -414,6 +452,7 @@ const en: Translations = {
   playlist: 'Playlist',
   playAll: 'Play all',
   deletePlaylist: 'Delete playlist',
+  deletePlaylistConfirm: (name) => `Delete "${name}"? This action cannot be undone.`,
   noSongsInPlaylist: 'No songs in this playlist',
   playlistNotFound: 'Playlist not found',
   change: 'Change',

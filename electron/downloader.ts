@@ -193,6 +193,96 @@ export function searchYoutubePlaylists(query: string, count: number): Promise<Yo
   })
 }
 
+// ── Album tracklist search ───────────────────────────────────────────────────
+
+export interface AlbumTrackInfo {
+  id: string
+  title: string
+  url: string
+  duration: number | null
+}
+
+async function expandPlaylistWithMeta(playlistUrl: string): Promise<AlbumTrackInfo[]> {
+  return new Promise((resolve) => {
+    const proc = spawn(getYtdlpPath(), [
+      '--flat-playlist',
+      '--dump-single-json',
+      '--no-warnings',
+      playlistUrl,
+    ], {
+      shell: false,
+      env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+    })
+    let stdout = ''
+    proc.stdout.on('data', (b: Buffer) => { stdout += b.toString('utf8') })
+    proc.on('close', (code) => {
+      if (code !== 0) { resolve([]); return }
+      try {
+        const data = JSON.parse(stdout.trim())
+        const entries: unknown[] = Array.isArray(data.entries) ? data.entries : []
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        resolve(entries.map((e: any): AlbumTrackInfo => ({
+          id: e.id,
+          title: e.title || 'Unknown',
+          url: `https://www.youtube.com/watch?v=${e.id}`,
+          duration: typeof e.duration === 'number' ? e.duration : null,
+        })))
+      } catch { resolve([]) }
+    })
+    proc.on('error', () => resolve([]))
+  })
+}
+
+export async function searchAlbumTracklist(artist: string, album: string): Promise<AlbumTrackInfo[]> {
+  // Try with "album" suffix first for better YouTube results, then plain query
+  const queries = [`${artist} ${album} album`, `${artist} ${album}`]
+
+  for (const query of queries) {
+    const playlists = await searchYoutubePlaylists(query, 10)
+    if (playlists.length === 0) continue
+
+    // Sort: prefer YouTube Music official albums (OLAK5uy_ prefix),
+    // then "Topic" channels (auto-generated from YT Music), then
+    // playlists with a reasonable album-sized track count (4–30).
+    const sorted = [...playlists].sort((a, b) => {
+      const aOlak = a.id.startsWith('OLAK5uy_') ? 0 : 1
+      const bOlak = b.id.startsWith('OLAK5uy_') ? 0 : 1
+      if (aOlak !== bOlak) return aOlak - bOlak
+      const aTopic = /- topic$/i.test(a.channel) ? 0 : 1
+      const bTopic = /- topic$/i.test(b.channel) ? 0 : 1
+      if (aTopic !== bTopic) return aTopic - bTopic
+      const inRange = (n: number | null) => n != null && n >= 4 && n <= 30
+      const aRange = inRange(a.trackCount) ? 0 : 1
+      const bRange = inRange(b.trackCount) ? 0 : 1
+      return aRange - bRange
+    })
+
+    // First pass: prefer album-length playlists (≤30 tracks)
+    for (const pl of sorted) {
+      if (pl.trackCount != null && pl.trackCount > 30) continue
+      const tracks = await expandPlaylistWithMeta(pl.url)
+      if (tracks.length > 0 && tracks.length <= 30) return tracks
+    }
+
+    // Fallback: accept any playlist
+    for (const pl of sorted) {
+      const tracks = await expandPlaylistWithMeta(pl.url)
+      if (tracks.length > 0) return tracks
+    }
+  }
+  return []
+}
+
+// ── Batch URL download ──────────────────────────────────────────────────────
+
+export function startBatchUrlDownload(urls: string[], outputDir: string, win: BrowserWindow): void {
+  if (activeProcesses.size > 0) {
+    win.webContents.send('download:error', { message: 'A download is already in progress.' })
+    return
+  }
+  runParallelBatch(urls, outputDir, win)
+}
+
 // ── Downloader ────────────────────────────────────────────────────────────────
 
 export interface DownloadOptions {

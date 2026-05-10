@@ -248,6 +248,9 @@ contextBridge.exposeInMainWorld('downloadAPI', {
   searchPlaylists: (query: string, count: number) =>
     ipcRenderer.invoke('download:search-playlists', { query, count }),
 
+  searchAlbumTracklist: (artist: string, album: string) =>
+    ipcRenderer.invoke('download:search-album-tracklist', { artist, album }),
+
   start: (url: string, outputDir: string): void =>
     ipcRenderer.send('download:start', { url, outputDir }),
 
@@ -256,6 +259,9 @@ contextBridge.exposeInMainWorld('downloadAPI', {
 
   startSpotify: (tracks: Array<{ title: string; artist: string }>, outputDir: string): void =>
     ipcRenderer.send('download:start-spotify', { tracks, outputDir }),
+
+  startBatchUrls: (urls: string[], outputDir: string): void =>
+    ipcRenderer.send('download:start-batch-urls', { urls, outputDir }),
 
   onProgress: (cb: (data: { percent: number; speed: string; eta: string }) => void) => {
     ipcRenderer.on('download:progress', (_e, data) => cb(data))

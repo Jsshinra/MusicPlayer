@@ -107,7 +107,7 @@ export function RecentTracksSection() {
   const libraryTracks = useAppStore((s) => s.libraryTracks);
 
   const handlePlay = async (track: Track) => {
-    // Reproducir con la biblioteca completa como cola
+    useAppStore.getState().setPlaybackOrigin('library');
     await playerOrchestrator.playFromQueue(track, libraryTracks);
   };
 
