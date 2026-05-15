@@ -44,6 +44,10 @@ interface AppState {
   voiceMicDeviceId: string;
   accentColor: string;
   bgColor: string;
+  vibeColor: string | null;
+  dynamicVibeEnabled: boolean;
+  vibeIntensity: number;
+  personalizationOpen: boolean;
   uiDensity: 'compact' | 'normal';
   fontScale: 'small' | 'normal' | 'large';
   discordRpcEnabled: boolean;
@@ -90,6 +94,10 @@ interface AppState {
   setVoiceMicDeviceId: (id: string) => void;
   setAccentColor: (color: string) => void;
   setBgColor: (color: string) => void;
+  setVibeColor: (color: string | null) => void;
+  setDynamicVibeEnabled: (enabled: boolean) => void;
+  setVibeIntensity: (intensity: number) => void;
+  setPersonalizationOpen: (open: boolean) => void;
   setUiDensity: (density: 'compact' | 'normal') => void;
   setFontScale: (scale: 'small' | 'normal' | 'large') => void;
   setDiscordRpcEnabled: (enabled: boolean) => void;
@@ -133,6 +141,10 @@ export const useAppStore = create<AppState>()(
       voiceMicDeviceId: '',
       accentColor: '#ffffff',
       bgColor: '#000000',
+      vibeColor: null,
+      dynamicVibeEnabled: true,
+      vibeIntensity: 50,
+      personalizationOpen: false,
       uiDensity: 'normal' as const,
       fontScale: 'normal' as const,
       discordRpcEnabled: true,
@@ -259,6 +271,10 @@ export const useAppStore = create<AppState>()(
       setVoiceMicDeviceId: (voiceMicDeviceId) => set({ voiceMicDeviceId }),
       setAccentColor: (accentColor) => set({ accentColor }),
       setBgColor: (bgColor) => set({ bgColor }),
+      setVibeColor: (vibeColor) => set({ vibeColor }),
+      setDynamicVibeEnabled: (dynamicVibeEnabled) => set({ dynamicVibeEnabled }),
+      setVibeIntensity: (vibeIntensity) => set({ vibeIntensity }),
+      setPersonalizationOpen: (personalizationOpen) => set({ personalizationOpen }),
       setUiDensity: (uiDensity) => set({ uiDensity }),
       setFontScale: (fontScale) => set({ fontScale }),
       setDiscordRpcEnabled: (discordRpcEnabled) => set({ discordRpcEnabled }),
@@ -336,6 +352,9 @@ export const useAppStore = create<AppState>()(
           voiceMicDeviceId: state.voiceMicDeviceId,
           accentColor: state.accentColor,
           bgColor: state.bgColor,
+          dynamicVibeEnabled: state.dynamicVibeEnabled,
+          vibeIntensity: state.vibeIntensity,
+          personalizationOpen: state.personalizationOpen,
           uiDensity: state.uiDensity,
           fontScale: state.fontScale,
           discordRpcEnabled: state.discordRpcEnabled,

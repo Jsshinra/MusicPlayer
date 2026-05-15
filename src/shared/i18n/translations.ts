@@ -110,6 +110,9 @@ type Translations = {
   accentColorDescription: string
   backgroundColorLabel: string
   backgroundColorDescription: string
+  dynamicVibeLabel: string
+  dynamicVibeDescription: string
+  vibeIntensityLabel: string
   density: string
   densityDescription: string
   normalDensity: string
@@ -299,6 +302,9 @@ const es: Translations = {
   accentColorDescription: 'Afecta la barra de progreso y los indicadores activos',
   backgroundColorLabel: 'Color de fondo',
   backgroundColorDescription: 'Cambia el color base de la interfaz',
+  dynamicVibeLabel: 'Vibe dinámico',
+  dynamicVibeDescription: 'El fondo cambia de color según el artwork de la canción actual',
+  vibeIntensityLabel: 'Intensidad del fondo',
   density: 'Densidad',
   densityDescription: 'Espaciado entre canciones en la biblioteca',
   normalDensity: 'Normal',
@@ -487,6 +493,9 @@ const en: Translations = {
   accentColorDescription: 'Affects the progress bar and active indicators',
   backgroundColorLabel: 'Background color',
   backgroundColorDescription: 'Changes the base color of the interface',
+  dynamicVibeLabel: 'Dynamic vibe',
+  dynamicVibeDescription: 'Background glows change color based on the current track artwork',
+  vibeIntensityLabel: 'Glow intensity',
   density: 'Density',
   densityDescription: 'Spacing between songs in the library',
   normalDensity: 'Normal',

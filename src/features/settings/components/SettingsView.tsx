@@ -85,8 +85,10 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey)
   const voiceSearchLang     = useAppStore((s) => s.voiceSearchLang)
   const voiceMicDeviceId    = useAppStore((s) => s.voiceMicDeviceId)
-  const accentColor         = useAppStore((s) => s.accentColor)
-  const bgColor             = useAppStore((s) => s.bgColor)
+  const accentColor           = useAppStore((s) => s.accentColor)
+  const bgColor               = useAppStore((s) => s.bgColor)
+  const dynamicVibeEnabled    = useAppStore((s) => s.dynamicVibeEnabled)
+  const vibeIntensity         = useAppStore((s) => s.vibeIntensity)
   const uiDensity           = useAppStore((s) => s.uiDensity)
   const fontScale           = useAppStore((s) => s.fontScale)
   const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
@@ -98,8 +100,10 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const setVoiceSearchKey     = useAppStore((s) => s.setVoiceSearchKey)
   const setVoiceSearchLang    = useAppStore((s) => s.setVoiceSearchLang)
   const setVoiceMicDeviceId   = useAppStore((s) => s.setVoiceMicDeviceId)
-  const setAccentColor        = useAppStore((s) => s.setAccentColor)
-  const setBgColor            = useAppStore((s) => s.setBgColor)
+  const setAccentColor          = useAppStore((s) => s.setAccentColor)
+  const setBgColor              = useAppStore((s) => s.setBgColor)
+  const setDynamicVibeEnabled   = useAppStore((s) => s.setDynamicVibeEnabled)
+  const setVibeIntensity        = useAppStore((s) => s.setVibeIntensity)
   const setUiDensity          = useAppStore((s) => s.setUiDensity)
   const setFontScale          = useAppStore((s) => s.setFontScale)
   const setDiscordRpcEnabled  = useAppStore((s) => s.setDiscordRpcEnabled)
@@ -108,7 +112,8 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const setAppLanguage        = useAppStore((s) => s.setAppLanguage)
 
   const [capturing, setCapturing] = useState(false)
-  const [personOpen, setPersonOpen] = useState(false)
+  const personOpen          = useAppStore((s) => s.personalizationOpen)
+  const setPersonOpen       = useAppStore((s) => s.setPersonalizationOpen)
   const [musicDir, setMusicDir] = useState<string>('')
   const { devices, permissionNeeded, requestPermission } = useMicDevices()
 
@@ -374,6 +379,59 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
                     }}
                   />
                 ))}
+              </div>
+            </div>
+
+            {/* Dynamic vibe */}
+            <div className="flex items-center justify-between px-5 py-4">
+              <div>
+                <p className="text-sm text-zinc-200">{t.dynamicVibeLabel}</p>
+                <p className="text-xs text-zinc-500 mt-0.5">{t.dynamicVibeDescription}</p>
+              </div>
+              <button
+                role="switch"
+                aria-checked={dynamicVibeEnabled}
+                onClick={() => setDynamicVibeEnabled(!dynamicVibeEnabled)}
+                className={[
+                  "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+                  dynamicVibeEnabled ? "bg-white" : "bg-zinc-700",
+                ].join(" ")}
+              >
+                <span
+                  className={[
+                    "inline-block h-3.5 w-3.5 rounded-full bg-black transition-transform shadow",
+                    dynamicVibeEnabled ? "translate-x-4" : "translate-x-1",
+                  ].join(" ")}
+                />
+              </button>
+            </div>
+
+            {/* Vibe intensity slider */}
+            <div className="px-5 py-4">
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-sm text-zinc-200">{t.vibeIntensityLabel}</p>
+                <span className="text-xs text-zinc-500 tabular-nums">{vibeIntensity}%</span>
+              </div>
+              <div className="relative h-1.5 rounded-full bg-zinc-700 my-2">
+                <div
+                  className="absolute inset-y-0 left-0 rounded-full"
+                  style={{ width: `${vibeIntensity}%`, backgroundColor: 'var(--accent)' }}
+                />
+                {/* Thumb */}
+                <div
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-3.5 w-3.5 rounded-full border-2 border-zinc-900 pointer-events-none"
+                  style={{ left: `${vibeIntensity}%`, backgroundColor: 'var(--accent)' }}
+                />
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={vibeIntensity}
+                  onChange={(e) => setVibeIntensity(Number(e.target.value))}
+                  className="absolute inset-0 w-full opacity-0 cursor-pointer"
+                  style={{ height: '100%' }}
+                />
               </div>
             </div>
 

@@ -137,6 +137,7 @@ interface Window {
     getMusicDir(): Promise<string>
     pickMusicDir(): Promise<{ newDir: string; oldDir: string } | null>
     resetMusicDir(): Promise<{ newDir: string; oldDir: string }>
+    getDominantColor(artworkUrl: string): Promise<string | null>
     onFileDeleted(cb: (data: { filePath: string }) => void): void
     removeFileDeletedListener(): void
   }

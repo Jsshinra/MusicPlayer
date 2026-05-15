@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, Tray } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { fileURLToPath } from 'node:url'
 import { extname, join, resolve } from 'node:path'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
 import {
@@ -15,7 +16,7 @@ import {
 import { startMixDownload, cancelMix } from './mix-handler'
 import { getRadioMixIds, resolveSeedYoutubeId, downloadRadioTrack, cancelRadio } from './radio-handler'
 import { scrapeSpotifyPlaylist } from './spotify-scraper'
-import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir, readYoutubeId, writeAlbumTag } from './library-handler'
+import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir, readYoutubeId, writeAlbumTag, getDominantColor } from './library-handler'
 import {
   initWhisperCache,
   loadWhisper,
@@ -284,6 +285,9 @@ ipcMain.handle('library:delete-file', (_e, filePath: string): void => {
   const musicDir = getMusicAppDir()
   if (!resolve(filePath).toLowerCase().startsWith(resolve(musicDir).toLowerCase())) return
   try { rmSync(filePath, { force: true }) } catch { /* already gone */ }
+})
+ipcMain.handle('library:get-dominant-color', (_e, artworkUrl: string): string | null => {
+  try { return getDominantColor(fileURLToPath(artworkUrl)) } catch { return null }
 })
 ipcMain.handle('playlist:pick-cover', () => pickAndSavePlaylistCover())
 

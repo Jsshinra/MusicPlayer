@@ -57,6 +57,7 @@ contextBridge.exposeInMainWorld('libraryAPI', {
   getMusicDir: (): Promise<string> => ipcRenderer.invoke('library:get-music-dir'),
   pickMusicDir: (): Promise<{ newDir: string; oldDir: string } | null> => ipcRenderer.invoke('library:pick-music-dir'),
   resetMusicDir: (): Promise<{ newDir: string; oldDir: string }> => ipcRenderer.invoke('library:reset-music-dir'),
+  getDominantColor: (artworkUrl: string): Promise<string | null> => ipcRenderer.invoke('library:get-dominant-color', artworkUrl),
   onFileDeleted: (cb: (data: { filePath: string }) => void): void => {
     ipcRenderer.on('library:file-deleted', (_e, data) => cb(data))
   },

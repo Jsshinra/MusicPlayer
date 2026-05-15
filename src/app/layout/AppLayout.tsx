@@ -49,6 +49,9 @@ export default function AppLayout() {
   const voiceSearchKey      = useAppStore((s) => s.voiceSearchKey);
   const accentColor         = useAppStore((s) => s.accentColor)
   const bgColor             = useAppStore((s) => s.bgColor)
+  const setVibeColor        = useAppStore((s) => s.setVibeColor)
+  const dynamicVibeEnabled  = useAppStore((s) => s.dynamicVibeEnabled)
+  const currentTrackArtwork = useAppStore((s) => s.currentTrack?.artworkUrl ?? null)
   const fontScale           = useAppStore((s) => s.fontScale)
   const discordRpcEnabled   = useAppStore((s) => s.discordRpcEnabled)
   const currentTrackForRpc  = useAppStore((s) => s.currentTrack)
@@ -248,6 +251,14 @@ export default function AppLayout() {
   useEffect(() => {
     document.documentElement.style.setProperty('--accent', accentColor)
   }, [accentColor])
+
+  useEffect(() => {
+    if (!dynamicVibeEnabled || !currentTrackArtwork?.startsWith('file://')) { setVibeColor(null); return }
+    window.libraryAPI.getDominantColor(currentTrackArtwork)
+      .then((color) => setVibeColor(color))
+      .catch(() => setVibeColor(null))
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentTrackArtwork, dynamicVibeEnabled])
 
   useEffect(() => {
     document.documentElement.style.setProperty('--bg', bgColor)
