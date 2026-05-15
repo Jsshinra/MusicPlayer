@@ -129,6 +129,7 @@ interface Window {
   libraryAPI: {
     pickFiles(): Promise<TrackMeta[]>
     importFromPath(filePath: string): Promise<TrackMeta>
+    writeAlbumTag(filePath: string, album: string): Promise<void>
     readYoutubeId(filePath: string): Promise<string | undefined>
     checkPaths(paths: string[]): Promise<string[]>
     deleteFile(filePath: string): Promise<void>

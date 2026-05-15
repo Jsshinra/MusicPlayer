@@ -176,11 +176,24 @@ function normalizeForMatch(s: string): string {
     .trim();
 }
 
+function wordSet(s: string): Set<string> {
+  return new Set(normalizeForMatch(s).split(" ").filter((w) => w.length > 1));
+}
+
 function isTrackOwned(ytTitle: string, ownedTracks: Track[]): boolean {
-  const normalYt = normalizeForMatch(ytTitle);
+  const ytWords = wordSet(ytTitle);
+  if (ytWords.size === 0) {
+    const ytNorm = normalizeForMatch(ytTitle);
+    return ownedTracks.some((t) => normalizeForMatch(t.title) === ytNorm);
+  }
   return ownedTracks.some((t) => {
-    const normalOwned = normalizeForMatch(t.title);
-    return normalYt.includes(normalOwned) || normalOwned.includes(normalYt);
+    const ownedWords = wordSet(t.title);
+    if (ownedWords.size === 0) return false;
+    let intersection = 0;
+    for (const w of ytWords) if (ownedWords.has(w)) intersection++;
+    const smaller = Math.min(ytWords.size, ownedWords.size);
+    const larger = Math.max(ytWords.size, ownedWords.size);
+    return intersection / smaller >= 0.7 && intersection / larger >= 0.4;
   });
 }
 
@@ -189,7 +202,7 @@ function isTrackOwned(ytTitle: string, ownedTracks: Track[]): boolean {
 type AlbumCompletionState =
   | { status: "idle" }
   | { status: "searching" }
-  | { status: "found"; ytTracks: AlbumTrackInfo[]; missingTracks: { title: string }[] }
+  | { status: "found"; ytTracks: AlbumTrackInfo[]; missingTracks: { title: string; url: string }[] }
   | { status: "not-found" }
   | { status: "downloading"; total: number }
   | { status: "done"; downloaded: number }
@@ -474,10 +487,6 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
       else map.set(key, [track]);
     }
     return Array.from(map.entries())
-      .filter(([name, albumTracks]) =>
-        albumTracks.length > 1 ||
-        normalizeForMatch(albumTracks[0].title) !== normalizeForMatch(name)
-      )
       .map(([name, albumTracks]) => ({
         name,
         tracks: albumTracks,
@@ -506,13 +515,9 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
         setAlbumCompletion({ status: "not-found" });
         return;
       }
-      const artistLower = albumArtist.toLowerCase();
-      const artistLibrary = tracks.filter(
-        (tr) => (tr.artist ?? "").toLowerCase().includes(artistLower)
-      );
       const missingTracks = ytTracks
-        .filter((yt) => !isTrackOwned(yt.title, artistLibrary))
-        .map((yt) => ({ title: yt.title }));
+        .filter((yt) => !isTrackOwned(yt.title, albumTracks))
+        .map((yt) => ({ title: yt.title, url: yt.url }));
       setAlbumCompletion({ status: "found", ytTracks, missingTracks });
     } catch {
       setAlbumCompletion({ status: "error", message: "Search failed" });
@@ -526,11 +531,9 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
     albumDownloadAlbumRef.current = selectedAlbum;
     setAlbumDownloadCount(0);
     setAlbumCompletion({ status: "downloading", total: albumCompletion.missingTracks.length });
-    const queries = albumCompletion.missingTracks.map(
-      (mt) => `ytsearch1:${albumArtist} - ${mt.title}`
-    );
+    const urls = albumCompletion.missingTracks.map((mt) => mt.url);
     const dir = await window.downloadAPI.getMusicDir();
-    window.downloadAPI.startBatchUrls(queries, dir);
+    window.downloadAPI.startBatchUrls(urls, dir);
   };
 
   // Album download event listeners (set up once on mount)
@@ -540,7 +543,11 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
       albumDownloadCountRef.current++;
       setAlbumDownloadCount(albumDownloadCountRef.current);
       const albumName = albumDownloadAlbumRef.current;
-      window.libraryAPI.importFromPath(filePath).then((meta) => {
+      const albumTag = albumName || undefined;
+      const tagPromise = albumTag
+        ? window.libraryAPI.writeAlbumTag(filePath, albumTag).catch(() => {})
+        : Promise.resolve();
+      tagPromise.then(() => window.libraryAPI.importFromPath(filePath)).then((meta) => {
         const track: Track = {
           id: `local-${meta.path}`,
           source: "local",
@@ -851,7 +858,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                 ) : (
                   <>
                     <span className="text-xs text-zinc-500">
-                      {t.albumTracksOwned(albumCompletion.ytTracks.length - albumCompletion.missingTracks.length, albumCompletion.ytTracks.length)}
+                      {t.albumTracksOwned(albumTracks.length, albumCompletion.ytTracks.length)}
                     </span>
                     <button
                       type="button"
@@ -918,11 +925,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
               </p>
               <ul className="space-y-1">
                 {albumCompletion.ytTracks.map((yt) => {
-                  const artistLower = albumArtist.toLowerCase();
-                  const artistLibrary = tracks.filter(
-                    (tr) => (tr.artist ?? "").toLowerCase().includes(artistLower)
-                  );
-                  const owned = isTrackOwned(yt.title, artistLibrary);
+                  const owned = isTrackOwned(yt.title, albumTracks);
                   return (
                     <li key={yt.id} className="flex items-center gap-2 text-xs">
                       {owned ? (

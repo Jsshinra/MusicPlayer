@@ -15,7 +15,7 @@ import {
 import { startMixDownload, cancelMix } from './mix-handler'
 import { getRadioMixIds, resolveSeedYoutubeId, downloadRadioTrack, cancelRadio } from './radio-handler'
 import { scrapeSpotifyPlaylist } from './spotify-scraper'
-import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir, readYoutubeId } from './library-handler'
+import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir, readYoutubeId, writeAlbumTag } from './library-handler'
 import {
   initWhisperCache,
   loadWhisper,
@@ -267,6 +267,7 @@ ipcMain.handle('library:reset-music-dir', (): { newDir: string; oldDir: string }
 
 ipcMain.handle('library:pick-files', () => pickAndImportFiles())
 ipcMain.handle('library:import-from-path', (_e, filePath: string) => importFromPath(filePath))
+ipcMain.handle('library:write-album-tag', (_e, filePath: string, album: string) => writeAlbumTag(filePath, album))
 ipcMain.handle('library:read-youtube-id', (_e, filePath: string) => readYoutubeId(filePath))
 ipcMain.handle('library:check-paths', (_e, paths: string[]): string[] =>
   paths.filter((p) => !existsSync(p))

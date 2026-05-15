@@ -1,8 +1,10 @@
 import { app, dialog } from 'electron'
+import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { basename, extname, join, resolve } from 'node:path'
 import { parseFile } from 'music-metadata'
+import { getFfmpegPath } from './downloader'
 
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'webm']
 
@@ -227,4 +229,24 @@ export async function pickAndSavePlaylistCover(): Promise<string | null> {
   const destPath = join(coversDir, `${hash}${ext}`)
   copyFileSync(filePaths[0], destPath)
   return destPath
+}
+
+// ── Album tag writing ────────────────────────────────────────────────────────
+
+export function writeAlbumTag(filePath: string, album: string): Promise<void> {
+  return new Promise((resolve) => {
+    const ext = extname(filePath)
+    const tmpPath = filePath.replace(ext, `_tmp${ext}`)
+    execFile(getFfmpegPath(), [
+      '-i', filePath,
+      '-metadata', `album=${album}`,
+      '-codec', 'copy',
+      '-y',
+      tmpPath,
+    ], (err) => {
+      if (err) { resolve(); return }
+      try { renameSync(tmpPath, filePath) } catch {}
+      resolve()
+    })
+  })
 }

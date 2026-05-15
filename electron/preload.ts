@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('fileUtils', {
 contextBridge.exposeInMainWorld('libraryAPI', {
   pickFiles: (): Promise<TrackMeta[]> => ipcRenderer.invoke('library:pick-files'),
   importFromPath: (filePath: string): Promise<TrackMeta> => ipcRenderer.invoke('library:import-from-path', filePath),
+  writeAlbumTag: (filePath: string, album: string): Promise<void> => ipcRenderer.invoke('library:write-album-tag', filePath, album),
   readYoutubeId: (filePath: string): Promise<string | undefined> => ipcRenderer.invoke('library:read-youtube-id', filePath),
   checkPaths: (paths: string[]): Promise<string[]> => ipcRenderer.invoke('library:check-paths', paths),
   deleteFile: (filePath: string): Promise<void> => ipcRenderer.invoke('library:delete-file', filePath),

@@ -233,41 +233,54 @@ async function expandPlaylistWithMeta(playlistUrl: string): Promise<AlbumTrackIn
   })
 }
 
+const JUNK_TITLE_RE = /\b(playlist|mix\b|compilation|hours?\b|mashup)/i
+
+function filterAlbumTracks(tracks: AlbumTrackInfo[]): AlbumTrackInfo[] {
+  return tracks.filter((t) => {
+    if (t.duration != null && t.duration > 900) return false
+    if (JUNK_TITLE_RE.test(t.title)) return false
+    return true
+  })
+}
+
+function normalizeForSort(s: string): string {
+  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim()
+}
+
 export async function searchAlbumTracklist(artist: string, album: string): Promise<AlbumTrackInfo[]> {
-  // Try with "album" suffix first for better YouTube results, then plain query
   const queries = [`${artist} ${album} album`, `${artist} ${album}`]
+  const albumNorm = normalizeForSort(album)
 
   for (const query of queries) {
     const playlists = await searchYoutubePlaylists(query, 10)
     if (playlists.length === 0) continue
 
-    // Sort: prefer YouTube Music official albums (OLAK5uy_ prefix),
-    // then "Topic" channels (auto-generated from YT Music), then
-    // playlists with a reasonable album-sized track count (4–30).
     const sorted = [...playlists].sort((a, b) => {
+      // 1. Playlist title matches album name
+      const aTitle = normalizeForSort(a.title).includes(albumNorm) ? 0 : 1
+      const bTitle = normalizeForSort(b.title).includes(albumNorm) ? 0 : 1
+      if (aTitle !== bTitle) return aTitle - bTitle
+      // 2. Official YouTube Music albums (OLAK5uy_ prefix)
       const aOlak = a.id.startsWith('OLAK5uy_') ? 0 : 1
       const bOlak = b.id.startsWith('OLAK5uy_') ? 0 : 1
       if (aOlak !== bOlak) return aOlak - bOlak
+      // 3. Auto-generated "Topic" channels
       const aTopic = /- topic$/i.test(a.channel) ? 0 : 1
       const bTopic = /- topic$/i.test(b.channel) ? 0 : 1
       if (aTopic !== bTopic) return aTopic - bTopic
-      const inRange = (n: number | null) => n != null && n >= 4 && n <= 30
+      // 4. Reasonable album-sized track count
+      const inRange = (n: number | null) => n != null && n >= 4 && n <= 40
       const aRange = inRange(a.trackCount) ? 0 : 1
       const bRange = inRange(b.trackCount) ? 0 : 1
       return aRange - bRange
     })
 
-    // First pass: prefer album-length playlists (≤30 tracks)
     for (const pl of sorted) {
-      if (pl.trackCount != null && pl.trackCount > 30) continue
-      const tracks = await expandPlaylistWithMeta(pl.url)
-      if (tracks.length > 0 && tracks.length <= 30) return tracks
-    }
-
-    // Fallback: accept any playlist
-    for (const pl of sorted) {
-      const tracks = await expandPlaylistWithMeta(pl.url)
-      if (tracks.length > 0) return tracks
+      if (pl.trackCount != null && pl.trackCount > 50) continue
+      const raw = await expandPlaylistWithMeta(pl.url)
+      const tracks = filterAlbumTracks(raw)
+      if (tracks.length >= 3) return tracks
     }
   }
   return []
