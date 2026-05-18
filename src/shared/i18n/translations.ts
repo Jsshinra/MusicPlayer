@@ -183,8 +183,6 @@ type Translations = {
   ytDownloadingTrack: (index: number | string, total: number) => string
   ytCancelButton: string
   ytDownloadButton: string
-  ytDoneAddedOne: string
-  ytDoneAddedMany: (n: number) => string
   ytDoneAddedPlaylist: (n: number, name: string) => string
   ytDownloadAnother: string
   ytErrorTitle: string
@@ -200,10 +198,6 @@ type Translations = {
   aboutCafecito: string
   aboutKofi: string
   aboutSupportBadge: string
-  setAlbum: string
-  albumSaved: string
-  albumNamePlaceholder: string
-  save: string
 }
 
 const es: Translations = {
@@ -404,10 +398,6 @@ const es: Translations = {
   aboutCafecito: 'Cafecito',
   aboutKofi: 'Ko-fi',
   aboutSupportBadge: 'Para apoyar la app',
-  setAlbum: 'Asignar álbum',
-  albumSaved: 'Álbum guardado',
-  albumNamePlaceholder: 'Nombre del álbum',
-  save: 'Guardar',
 }
 
 const en: Translations = {
@@ -608,10 +598,6 @@ const en: Translations = {
   aboutCafecito: 'Cafecito',
   aboutKofi: 'Ko-fi',
   aboutSupportBadge: 'To support the app',
-  setAlbum: 'Set album',
-  albumSaved: 'Album saved',
-  albumNamePlaceholder: 'Album name',
-  save: 'Save',
 }
 
 export const translations: Record<Language, Translations> = { es, en }
