@@ -28,6 +28,7 @@ export type ActiveView = "library" | "recents" | "queue" | "search" | "download"
 export default function AppLayout() {
   const t = useTranslation();
   const [activeView, setActiveView] = useState<ActiveView>("library");
+  const mainRef = useRef<HTMLElement>(null);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
@@ -126,6 +127,10 @@ export default function AppLayout() {
     if (voiceState.status !== 'idle') return
     void startVoice()
   }, [voiceSearchEnabled, voiceState.status, startVoice])
+
+  useEffect(() => {
+    if (activeView === "settings") mainRef.current?.scrollTo({ top: 0 });
+  }, [activeView]);
 
   // Auto-updater listeners
   useEffect(() => {
@@ -404,7 +409,7 @@ export default function AppLayout() {
       />
       <div className="relative z-10 flex flex-1 flex-col bg-black/10 rounded-xl overflow-hidden">
         <NowPlayingPanel open={isNowPlayingOpen} onClose={() => setIsNowPlayingOpen(false)} />
-        <main className="flex-1 overflow-y-auto px-6 py-6 md:px-8 md:py-8">
+        <main ref={mainRef} className="flex-1 overflow-y-auto px-6 py-6 md:px-8 md:py-8">
           {activeView === "radio" && (
             <RadioSection
               radioActive={radioActive}

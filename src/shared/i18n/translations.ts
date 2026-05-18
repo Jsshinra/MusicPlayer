@@ -190,6 +190,20 @@ type Translations = {
   ytErrorTitle: string
   ytRetry: string
   ytSavingTo: string
+  // About
+  aboutTitle: string
+  aboutDescription: string
+  aboutBody: string
+  aboutCommunityLabel: string
+  aboutDiscord: string
+  aboutDiscordBadge: string
+  aboutCafecito: string
+  aboutKofi: string
+  aboutSupportBadge: string
+  setAlbum: string
+  albumSaved: string
+  albumNamePlaceholder: string
+  save: string
 }
 
 const es: Translations = {
@@ -381,6 +395,19 @@ const es: Translations = {
   ytErrorTitle: 'Error al descargar',
   ytRetry: 'Intentar de nuevo',
   ytSavingTo: 'Guardando en:',
+  aboutTitle: 'Acerca de',
+  aboutDescription: 'Información sobre Lumen',
+  aboutBody: 'Lumen nació porque quería un reproductor de música local que se sintiera moderno, rápido y sin distracciones. Sin suscripciones, sin anuncios, solo tu música.',
+  aboutCommunityLabel: 'Comunidad & apoyo',
+  aboutDiscord: 'Discord',
+  aboutDiscordBadge: 'Para feedback',
+  aboutCafecito: 'Cafecito',
+  aboutKofi: 'Ko-fi',
+  aboutSupportBadge: 'Para apoyar la app',
+  setAlbum: 'Asignar álbum',
+  albumSaved: 'Álbum guardado',
+  albumNamePlaceholder: 'Nombre del álbum',
+  save: 'Guardar',
 }
 
 const en: Translations = {
@@ -572,6 +599,19 @@ const en: Translations = {
   ytErrorTitle: 'Download failed',
   ytRetry: 'Try again',
   ytSavingTo: 'Saving to:',
+  aboutTitle: 'About',
+  aboutDescription: 'Information about Lumen',
+  aboutBody: 'Lumen was born because I wanted a local music player that felt modern, fast, and distraction-free. No subscriptions, no ads — just your music.',
+  aboutCommunityLabel: 'Community & support',
+  aboutDiscord: 'Discord',
+  aboutDiscordBadge: 'For feedback',
+  aboutCafecito: 'Cafecito',
+  aboutKofi: 'Ko-fi',
+  aboutSupportBadge: 'To support the app',
+  setAlbum: 'Set album',
+  albumSaved: 'Album saved',
+  albumNamePlaceholder: 'Album name',
+  save: 'Save',
 }
 
 export const translations: Record<Language, Translations> = { es, en }

@@ -111,6 +111,9 @@ interface Window {
   spotifyAPI: {
     scrapePlaylist(url: string): Promise<SpotifyPlaylist>
   }
+  shellAPI: {
+    openExternal(url: string): void
+  }
   mediaAPI: {
     onPlayPause(cb: () => void): void
     onNext(cb: () => void): void

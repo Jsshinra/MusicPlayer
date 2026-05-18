@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useAppStore } from '../../../app/store/useAppStore'
 import { useTranslation } from '../../../shared/i18n/useTranslation'
 import type { Language } from '../../../shared/i18n/translations'
+import { AboutModal } from './AboutModal'
 
 const ACCENT_PRESETS = [
   { label: 'Blanco',  value: '#ffffff' },
@@ -112,6 +113,7 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
   const setAppLanguage        = useAppStore((s) => s.setAppLanguage)
 
   const [capturing, setCapturing] = useState(false)
+  const [showAbout, setShowAbout] = useState(false)
   const personOpen          = useAppStore((s) => s.personalizationOpen)
   const setPersonOpen       = useAppStore((s) => s.setPersonalizationOpen)
   const [musicDir, setMusicDir] = useState<string>('')
@@ -130,7 +132,26 @@ export function SettingsView({ onMusicDirChange }: SettingsViewProps) {
 
   return (
     <section className="max-w-xl mx-auto">
+      {showAbout && <AboutModal onClose={() => setShowAbout(false)} />}
+
       <h2 className="text-xl font-bold text-white tracking-tight mb-7">{t.settingsTitle}</h2>
+
+      {/* About card */}
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden mb-5">
+        <button
+          type="button"
+          onClick={() => setShowAbout(true)}
+          className="w-full flex items-center justify-between px-5 py-4 hover:bg-zinc-800/40 transition-colors text-left"
+        >
+          <div>
+            <p className="text-sm font-semibold text-white">{t.aboutTitle}</p>
+            <p className="text-xs text-zinc-500 mt-0.5">{t.aboutDescription}</p>
+          </div>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" className="shrink-0 text-zinc-600">
+            <path fillRule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/>
+          </svg>
+        </button>
+      </div>
 
       {/* Language card */}
       <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden mb-5">

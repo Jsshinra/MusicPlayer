@@ -230,6 +230,13 @@ contextBridge.exposeInMainWorld('miniPlayerAPI', {
   },
 })
 
+// Shell API — open URLs in the system default browser
+contextBridge.exposeInMainWorld('shellAPI', {
+  openExternal: (url: string): void => {
+    ipcRenderer.send('shell:open-external', url)
+  },
+})
+
 // Spotify API
 contextBridge.exposeInMainWorld('spotifyAPI', {
   scrapePlaylist: (url: string) =>

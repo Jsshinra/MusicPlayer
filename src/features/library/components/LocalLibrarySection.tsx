@@ -52,6 +52,15 @@ function IconSearch() {
   );
 }
 
+function IconTag() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M6 4.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm-1 0a.5.5 0 1 0-1 0 .5.5 0 0 0 1 0z"/>
+      <path d="M2 1h4.586a1 1 0 0 1 .707.293l7 7a1 1 0 0 1 0 1.414l-4.586 4.586a1 1 0 0 1-1.414 0l-7-7A1 1 0 0 1 1 6.586V2a1 1 0 0 1 1-1zm0 5.586 7 7 4.586-4.586-7-7H2v4.586z"/>
+    </svg>
+  );
+}
+
 /** Extracts the primary artist (first one) from strings like
  *  "A feat. B", "A, B & C", "A x B", "A ft B", etc. */
 function primaryArtist(raw: string | undefined, unknownLabel = "Unknown Artist"): string {
@@ -208,6 +217,128 @@ type AlbumCompletionState =
   | { status: "done"; downloaded: number }
   | { status: "error"; message: string };
 
+/* ── Set album button + popover ────────────────────────────── */
+
+function SetAlbumButton({ track, onToast }: { track: Track; onToast?: (msg: string) => void }) {
+  const t = useTranslation();
+  const libraryTracks = useAppStore((s) => s.libraryTracks);
+  const updateLibraryTrack = useAppStore((s) => s.updateLibraryTrack);
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(track.album ?? "");
+  const [saving, setSaving] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  const albumNames = useMemo(
+    () => [...new Set(libraryTracks.map((tr) => tr.album).filter((a): a is string => !!a))].sort(),
+    [libraryTracks],
+  );
+
+  const suggestions = useMemo(() => {
+    const q = value.trim().toLowerCase();
+    return albumNames.filter((n) => q === "" || n.toLowerCase().includes(q));
+  }, [albumNames, value]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
+  if (!track.localPath) return null;
+
+  async function handleSave() {
+    const album = value.trim();
+    if (!album || !track.localPath) return;
+    setSaving(true);
+    try {
+      await window.libraryAPI.writeAlbumTag(track.localPath, album);
+      updateLibraryTrack(track.id, { album });
+      setOpen(false);
+      onToast?.(t.albumSaved);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-label={t.setAlbum}
+        onClick={(e) => { e.stopPropagation(); setValue(track.album ?? ""); setOpen((v) => !v); }}
+        className="flex h-6 w-6 items-center justify-center rounded text-zinc-400 hover:text-white transition-colors"
+      >
+        <IconTag />
+      </button>
+
+      {open && (
+        <div
+          className="absolute bottom-full right-0 mb-1 z-50 w-52 rounded-xl border border-zinc-700 bg-zinc-900 p-3 shadow-xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <p className="mb-2 text-[10px] font-medium uppercase tracking-widest text-zinc-600">
+            {t.setAlbum}
+          </p>
+
+          {/* Input + custom autocomplete */}
+          <div className="relative">
+            <input
+              autoFocus
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              onFocus={() => setInputFocused(true)}
+              onBlur={() => setInputFocused(false)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") void handleSave();
+                if (e.key === "Escape") setOpen(false);
+              }}
+              placeholder={t.albumNamePlaceholder}
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-2 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 outline-none focus:border-zinc-500 transition-colors"
+            />
+            {inputFocused && suggestions.length > 0 && (
+              <ul className="absolute top-full left-0 right-0 mt-0.5 z-10 max-h-40 overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-800 shadow-lg">
+                {suggestions.map((name) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => { e.preventDefault(); setValue(name); }}
+                      className="w-full truncate px-2.5 py-1.5 text-left text-xs text-zinc-300 hover:bg-zinc-700 hover:text-white transition-colors"
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="mt-2 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="text-xs text-zinc-600 hover:text-zinc-300 transition-colors"
+            >
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSave()}
+              disabled={saving || !value.trim()}
+              className="rounded-md bg-white px-2.5 py-1 text-xs font-medium text-black hover:bg-zinc-200 disabled:opacity-40 transition-colors"
+            >
+              {saving ? "…" : t.save}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /* ── Track row ─────────────────────────────────────────────── */
 
 interface TrackRowProps {
@@ -318,6 +449,7 @@ function TrackRow({
         {/* Action buttons — visible only on hover */}
         <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-100">
           <AddToPlaylistButton trackId={track.id} onToast={onToast} />
+          <SetAlbumButton track={track} onToast={onToast} />
           <button
             type="button"
             aria-label={`Add ${track.title} to queue`}
@@ -481,10 +613,13 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
     const map = new Map<string, Track[]>();
     for (const track of tracks) {
       if (!track.album?.trim()) continue;
-      const key = track.album.trim();
-      const existing = map.get(key);
-      if (existing) existing.push(track);
-      else map.set(key, [track]);
+      const rawName = track.album.trim();
+      const lc = rawName.toLowerCase();
+      let found = false;
+      for (const k of map.keys()) {
+        if (k.toLowerCase() === lc) { map.get(k)!.push(track); found = true; break; }
+      }
+      if (!found) map.set(rawName, [track]);
     }
     return Array.from(map.entries())
       .map(([name, albumTracks]) => ({
@@ -498,7 +633,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
 
   const albumTracks = useMemo(() => {
     if (!selectedAlbum) return [];
-    return tracks.filter((track) => track.album?.trim() === selectedAlbum);
+    return tracks.filter((track) => track.album?.trim().toLowerCase() === selectedAlbum.toLowerCase());
   }, [tracks, selectedAlbum]);
 
   const albumArtist = useMemo(() => {

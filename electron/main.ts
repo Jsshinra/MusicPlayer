@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, Tray } from 'electron'
+import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, shell, Tray } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { fileURLToPath } from 'node:url'
 import { extname, join, resolve } from 'node:path'
@@ -70,6 +70,10 @@ function writeStoreSync(data: Record<string, string>): void {
     console.error('[store] write failed:', err)
   }
 }
+
+ipcMain.on('shell:open-external', (_event, url: string) => {
+  void shell.openExternal(url)
+})
 
 // Synchronous IPC — renderer calls sendSync, main sets event.returnValue
 ipcMain.on('store:get', (event, key: string) => {
