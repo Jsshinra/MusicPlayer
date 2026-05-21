@@ -196,7 +196,9 @@ type Translations = {
   aboutDiscord: string
   aboutDiscordBadge: string
   aboutCafecito: string
-  aboutKofi: string
+  aboutCrypto: string
+  aboutCryptoNetwork: string
+  aboutCryptoCopied: string
   aboutSupportBadge: string
 }
 
@@ -391,12 +393,14 @@ const es: Translations = {
   ytSavingTo: 'Guardando en:',
   aboutTitle: 'Acerca de',
   aboutDescription: 'Información sobre Lumen',
-  aboutBody: 'Lumen nació porque quería un reproductor de música local que se sintiera moderno, rápido y sin distracciones. Sin suscripciones, sin anuncios, solo tu música.',
+  aboutBody: '¡Hola! Soy Shinra, hago apps y cualquier apoyo significa mucho 👾\n\nAhora mismo estoy con Lumen — una biblioteca de música local para PC (¡y pronto mobile!) donde podés descargar música directo desde la app, con buscador y recomendaciones propias.\n\nSi te gusta lo que hago, un cafecito ayuda un montón. ¡Gracias por estar acá!',
   aboutCommunityLabel: 'Comunidad & apoyo',
   aboutDiscord: 'Discord',
   aboutDiscordBadge: 'Para feedback',
   aboutCafecito: 'Cafecito',
-  aboutKofi: 'Ko-fi',
+  aboutCrypto: 'USDT',
+  aboutCryptoNetwork: 'TRC-20',
+  aboutCryptoCopied: 'Dirección copiada',
   aboutSupportBadge: 'Para apoyar la app',
 }
 
@@ -591,12 +595,14 @@ const en: Translations = {
   ytSavingTo: 'Saving to:',
   aboutTitle: 'About',
   aboutDescription: 'Information about Lumen',
-  aboutBody: 'Lumen was born because I wanted a local music player that felt modern, fast, and distraction-free. No subscriptions, no ads — just your music.',
+  aboutBody: "Hey! I'm Shinra, I build apps and any support means a lot 👾\n\nRight now I'm working on Lumen — a local music library for PC (and mobile soon!) where you can download music directly from the app, with its own search and recommendations.\n\nIf you enjoy what I make, a coffee goes a long way. Thanks for being here!",
   aboutCommunityLabel: 'Community & support',
   aboutDiscord: 'Discord',
   aboutDiscordBadge: 'For feedback',
   aboutCafecito: 'Cafecito',
-  aboutKofi: 'Ko-fi',
+  aboutCrypto: 'USDT',
+  aboutCryptoNetwork: 'TRC-20',
+  aboutCryptoCopied: 'Address copied',
   aboutSupportBadge: 'To support the app',
 }
 

@@ -217,7 +217,7 @@ export class PlayerOrchestrator {
     if (!hasNext) return;
 
     this.crossfadeTriggeredAt = now;
-    void this.next();
+    void this.next({ crossfade: true });
   }
 
   private startSyncLoop(): void {
@@ -237,12 +237,12 @@ export class PlayerOrchestrator {
     this.syncIntervalId = null;
   }
 
-  public async play(track: Track): Promise<void> {
+  public async play(track: Track, options?: { crossfade?: boolean }): Promise<void> {
     if (track.source !== this.activeSource) {
       await this.setActiveProvider(track.source);
     }
 
-    await this.activeProvider.play(track);
+    await this.activeProvider.play(track, options);
     await this.syncStoreWithProvider();
   }
 
@@ -350,7 +350,7 @@ export class PlayerOrchestrator {
     await this.syncStoreWithProvider();
   }
 
-  public async next(): Promise<void> {
+  public async next(options?: { crossfade?: boolean }): Promise<void> {
     const store = useAppStore.getState();
     const { queue, currentQueueIndex, shuffleEnabled, shuffleOrder, shuffleHistory, repeatMode } = store;
 
@@ -392,7 +392,7 @@ export class PlayerOrchestrator {
     }
 
     store.setCurrentQueueIndex(nextIndex);
-    await this.play(queue[nextIndex]);
+    await this.play(queue[nextIndex], options);
   }
 
   private async stopPlayback(): Promise<void> {

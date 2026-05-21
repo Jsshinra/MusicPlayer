@@ -51,13 +51,14 @@ export class LocalProvider implements MusicProvider {
     return [];
   }
 
-  public async play(track: Track): Promise<void> {
+  public async play(track: Track, options?: { crossfade?: boolean }): Promise<void> {
     if (!this.audio) await this.initialize();
 
     const crossfadeDurationMs = useAppStore.getState().crossfadeDuration * 1000;
     const isPlaying = this.playbackState === "playing";
     const isDifferentTrack = this.currentTrack?.id !== track.id;
-    const shouldCrossfade = isPlaying && isDifferentTrack && crossfadeDurationMs > 0;
+    const shouldCrossfade =
+      options?.crossfade === true && isPlaying && isDifferentTrack && crossfadeDurationMs > 0;
 
     if (shouldCrossfade) {
       await this.crossfadeTo(track, crossfadeDurationMs);

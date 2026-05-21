@@ -17,6 +17,7 @@ import { startMixDownload, cancelMix } from './mix-handler'
 import { getRadioMixIds, resolveSeedYoutubeId, downloadRadioTrack, cancelRadio } from './radio-handler'
 import { scrapeSpotifyPlaylist } from './spotify-scraper'
 import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir, readYoutubeId, writeAlbumTag, getDominantColor } from './library-handler'
+import { startShareServer, stopShareServer, getShareStatus } from './wifi-share-handler'
 import {
   initWhisperCache,
   loadWhisper,
@@ -295,6 +296,15 @@ ipcMain.handle('library:get-dominant-color', (_e, artworkUrl: string): string | 
 })
 ipcMain.handle('playlist:pick-cover', () => pickAndSavePlaylistCover())
 
+// ── WiFi share ──────────────────────────────────────────────────────────────
+ipcMain.handle('wifi-share:start', async () => {
+  return await startShareServer()
+})
+ipcMain.handle('wifi-share:stop', async () => {
+  await stopShareServer()
+})
+ipcMain.handle('wifi-share:status', () => getShareStatus())
+
 ipcMain.handle('whisper:is-loaded', () => isWhisperLoaded())
 
 ipcMain.handle('whisper:load', async () => {
@@ -479,6 +489,7 @@ app.on('before-quit', () => {
   musicDirWatcher?.close()
   globalShortcut.unregisterAll()
   tray?.destroy()
+  void stopShareServer()
 })
 
 app.on('window-all-closed', () => {

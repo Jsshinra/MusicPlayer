@@ -23,7 +23,9 @@
       "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\nacho\\\\Documents\\\\GitHub\\\\MusicPlayer\" -Recurse -File)",
       "Bash(Select-Object FullName)",
       "Bash(timeout 15)",
-      "Bash(echo \"EXIT: $?\")"
+      "Bash(echo \"EXIT: $?\")",
+      "Bash(git add *)",
+      "Bash(git commit *)"
     ]
   }
 }

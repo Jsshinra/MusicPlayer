@@ -5,7 +5,7 @@ export interface MusicProvider {
 
   initialize(): Promise<void>;
   search(query: string): Promise<Track[]>;
-  play(track: Track): Promise<void>;
+  play(track: Track, options?: { crossfade?: boolean }): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;
   next(): Promise<void>;

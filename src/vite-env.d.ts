@@ -147,6 +147,11 @@ interface Window {
   playlistAPI: {
     pickCover(): Promise<string | null>
   }
+  wifiShareAPI: {
+    start(): Promise<{ port: number; token: string; startedAt: number; host: string | null }>
+    stop(): Promise<void>
+    status(): Promise<{ port: number; token: string; startedAt: number; host: string | null } | null>
+  }
   voiceAPI: {
     isLoaded(): Promise<boolean>
     load(): Promise<void>

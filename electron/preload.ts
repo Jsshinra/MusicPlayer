@@ -85,6 +85,20 @@ contextBridge.exposeInMainWorld('playlistAPI', {
   pickCover: (): Promise<string | null> => ipcRenderer.invoke('playlist:pick-cover'),
 })
 
+// WiFi share API — spins up a tiny HTTP server on the LAN so the mobile
+// companion app can pull the library across WiFi.
+interface ShareSessionDTO {
+  port: number
+  token: string
+  startedAt: number
+  host: string | null
+}
+contextBridge.exposeInMainWorld('wifiShareAPI', {
+  start: (): Promise<ShareSessionDTO> => ipcRenderer.invoke('wifi-share:start'),
+  stop:  (): Promise<void> => ipcRenderer.invoke('wifi-share:stop'),
+  status: (): Promise<ShareSessionDTO | null> => ipcRenderer.invoke('wifi-share:status'),
+})
+
 // Voice API — Whisper (offline, runs in main process via onnxruntime-node)
 contextBridge.exposeInMainWorld('voiceAPI', {
   isLoaded: (): Promise<boolean> =>
