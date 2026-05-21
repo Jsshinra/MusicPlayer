@@ -88,6 +88,10 @@ type Translations = {
   searchSongs: string
   cancel: string
   create: string
+  save: string
+  setAlbum: string
+  albumSaved: string
+  albumNamePlaceholder: string
   settingsTitle: string
   voiceSearch: string
   voiceSearchDescription: string
@@ -183,6 +187,8 @@ type Translations = {
   ytDownloadingTrack: (index: number | string, total: number) => string
   ytCancelButton: string
   ytDownloadButton: string
+  ytDoneAddedOne: string
+  ytDoneAddedMany: (n: number) => string
   ytDoneAddedPlaylist: (n: number, name: string) => string
   ytDownloadAnother: string
   ytErrorTitle: string
@@ -290,6 +296,10 @@ const es: Translations = {
   searchSongs: 'Buscar canciones...',
   cancel: 'Cancelar',
   create: 'Crear',
+  save: 'Guardar',
+  setAlbum: 'Asignar álbum',
+  albumSaved: 'Álbum guardado',
+  albumNamePlaceholder: 'Nombre del álbum',
   settingsTitle: 'Configuración',
   voiceSearch: 'Búsqueda por voz',
   voiceSearchDescription: 'Presiona una tecla para escuchar. Di una canción o comando.',
@@ -492,6 +502,10 @@ const en: Translations = {
   searchSongs: 'Search songs...',
   cancel: 'Cancel',
   create: 'Create',
+  save: 'Save',
+  setAlbum: 'Set album',
+  albumSaved: 'Album saved',
+  albumNamePlaceholder: 'Album name',
   settingsTitle: 'Settings',
   voiceSearch: 'Voice search',
   voiceSearchDescription: 'Press a key to start listening. Say a song or command.',
