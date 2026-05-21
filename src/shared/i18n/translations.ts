@@ -201,6 +201,7 @@ type Translations = {
   aboutCommunityLabel: string
   aboutDiscord: string
   aboutDiscordBadge: string
+  aboutDiscordCopied: string
   aboutCafecito: string
   aboutCrypto: string
   aboutCryptoNetwork: string
@@ -407,6 +408,7 @@ const es: Translations = {
   aboutCommunityLabel: 'Comunidad & apoyo',
   aboutDiscord: 'Discord',
   aboutDiscordBadge: 'Para feedback',
+  aboutDiscordCopied: 'Usuario copiado',
   aboutCafecito: 'Cafecito',
   aboutCrypto: 'USDT',
   aboutCryptoNetwork: 'TRC-20',
@@ -613,6 +615,7 @@ const en: Translations = {
   aboutCommunityLabel: 'Community & support',
   aboutDiscord: 'Discord',
   aboutDiscordBadge: 'For feedback',
+  aboutDiscordCopied: 'Username copied',
   aboutCafecito: 'Cafecito',
   aboutCrypto: 'USDT',
   aboutCryptoNetwork: 'TRC-20',
