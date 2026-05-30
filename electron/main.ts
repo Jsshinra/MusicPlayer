@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage,
 import { autoUpdater } from 'electron-updater'
 import { fileURLToPath } from 'node:url'
 import { extname, join, resolve } from 'node:path'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs'
 import {
   startDownload,
   cancelDownload,
@@ -66,7 +66,14 @@ function readStoreSync(): Record<string, string> {
 function writeStoreSync(data: Record<string, string>): void {
   try {
     mkdirSync(app.getPath('userData'), { recursive: true })
-    writeFileSync(getStoreFile(), JSON.stringify(data), 'utf8')
+    // Atomic write: write to a temp file then rename over the real one.
+    // rename is atomic on the filesystem, so a crash mid-write can never
+    // leave a truncated/corrupt app-store.json (which would parse as {} and
+    // wipe the persisted store on next launch).
+    const target = getStoreFile()
+    const tmp = `${target}.tmp`
+    writeFileSync(tmp, JSON.stringify(data), 'utf8')
+    renameSync(tmp, target)
   } catch (err) {
     console.error('[store] write failed:', err)
   }

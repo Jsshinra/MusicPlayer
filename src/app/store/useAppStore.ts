@@ -365,9 +365,24 @@ export const useAppStore = create<AppState>()(
         };
       },
       merge: (persistedState, currentState) => {
-        try {
-          const typedPersisted = (persistedState as Partial<AppState>) ?? {};
+        const typedPersisted = (persistedState as Partial<AppState>) ?? {};
 
+        // Playlists are the only truly irreplaceable slice: library tracks are
+        // re-derived from disk on startup (scanAndImportDir) and their IDs are
+        // path-deterministic, but playlist curation (which song lives in which
+        // playlist) exists only here. Parse it in its own try-catch so a corrupt
+        // track can never take the playlists down as collateral.
+        const persistedPlaylists: Playlist[] = (() => {
+          try {
+            const rawPlaylists = typedPersisted.playlists
+            return Array.isArray(rawPlaylists) ? (rawPlaylists as Playlist[]) : []
+          } catch (err) {
+            console.error("[store] playlist rehydration failed, keeping current:", err);
+            return currentState.playlists;
+          }
+        })();
+
+        try {
           const migrateId = (id: string): string => {
             try {
               return /^local-.+-\d+-\d+$/.test(id) ? id.replace(/-\d+$/, "") : id;
@@ -400,11 +415,6 @@ export const useAppStore = create<AppState>()(
             ? rehydrateTrack(typedPersisted.currentTrack)
             : null;
 
-          const rawPlaylists = typedPersisted.playlists
-          const persistedPlaylists: Playlist[] = Array.isArray(rawPlaylists)
-            ? (rawPlaylists as Playlist[])
-            : []
-
           return {
             ...currentState,
             ...typedPersisted,
@@ -422,8 +432,10 @@ export const useAppStore = create<AppState>()(
             durationMs: 0,
           };
         } catch (err) {
-          console.error("[store] merge failed, using current state:", err);
-          return currentState;
+          console.error("[store] track merge failed, using current state:", err);
+          // Tracks failed, but playlists were parsed independently above — keep
+          // them so a bad track doesn't wipe the user's curation.
+          return { ...currentState, playlists: persistedPlaylists };
         }
       },
     }
