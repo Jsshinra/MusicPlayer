@@ -30,7 +30,8 @@
       "PowerShell(Get-ChildItem *)",
       "PowerShell(Get-Content *)",
       "PowerShell(npx tsc --noEmit)",
-      "PowerShell($p = Join-Path $env:APPDATA 'lumen\\\\app-store.json'; \"Path: $p\"; \"Existe: $\\(Test-Path $p\\)\"; if \\(Test-Path $p\\) { \"Tamaño: $\\(\\(Get-Item $p\\).Length\\) bytes\" })"
+      "PowerShell($p = Join-Path $env:APPDATA 'lumen\\\\app-store.json'; \"Path: $p\"; \"Existe: $\\(Test-Path $p\\)\"; if \\(Test-Path $p\\) { \"Tamaño: $\\(\\(Get-Item $p\\).Length\\) bytes\" })",
+      "PowerShell(git *)"
     ]
   }
 }
