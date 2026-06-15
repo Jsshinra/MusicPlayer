@@ -38,6 +38,10 @@ interface AppState {
   shuffleEnabled: boolean;
   repeatMode: RepeatMode;
   playlists: Playlist[];
+  /** Track IDs the user has marked as favorite. */
+  favoriteTrackIds: string[];
+  /** Play count per track ID — how many times each track has started playing. */
+  playCounts: Record<string, number>;
   voiceSearchEnabled: boolean;
   voiceSearchKey: string;
   voiceSearchLang: string;
@@ -84,6 +88,8 @@ interface AppState {
   setSearchQuery: (query: string) => void;
   setShuffleEnabled: (enabled: boolean) => void;
   setRepeatMode: (mode: RepeatMode) => void;
+  toggleFavorite: (id: string) => void;
+  incrementPlayCount: (id: string) => void;
   createPlaylist: (name: string, trackIds: string[], coverPath?: string, id?: string) => void;
   appendTrackToPlaylist: (playlistId: string, trackId: string) => void;
   updatePlaylist: (id: string, updates: Partial<Pick<Playlist, 'name' | 'trackIds' | 'coverPath'>>) => void;
@@ -135,6 +141,8 @@ export const useAppStore = create<AppState>()(
       shuffleEnabled: false,
       repeatMode: "off" as RepeatMode,
       playlists: [],
+      favoriteTrackIds: [],
+      playCounts: {},
       voiceSearchEnabled: false,
       voiceSearchKey: 'v',
       voiceSearchLang: 'es-ES',
@@ -164,10 +172,14 @@ export const useAppStore = create<AppState>()(
       removeLibraryTracks: (ids) =>
         set((state) => {
           const removed = new Set(ids)
+          const playCounts = { ...state.playCounts }
+          for (const id of ids) delete playCounts[id]
           return {
             libraryTracks: state.libraryTracks.filter((t) => !removed.has(t.id)),
             recentTracks:  state.recentTracks.filter((t)  => !removed.has(t.id)),
             queue:         state.queue.filter((t)         => !removed.has(t.id)),
+            favoriteTrackIds:        state.favoriteTrackIds.filter((id) => !removed.has(id)),
+            playCounts,
             radioSessionTrackIds:    state.radioSessionTrackIds.filter((id) => !removed.has(id)),
             radioDownloadedTrackIds: state.radioDownloadedTrackIds.filter((id) => !removed.has(id)),
             currentTrack:  state.currentTrack && removed.has(state.currentTrack.id)
@@ -241,6 +253,18 @@ export const useAppStore = create<AppState>()(
         return { shuffleEnabled, shuffleOrder: remaining }
       }),
       setRepeatMode: (repeatMode) => set({ repeatMode }),
+
+      toggleFavorite: (id) =>
+        set((state) => ({
+          favoriteTrackIds: state.favoriteTrackIds.includes(id)
+            ? state.favoriteTrackIds.filter((fid) => fid !== id)
+            : [...state.favoriteTrackIds, id],
+        })),
+
+      incrementPlayCount: (id) =>
+        set((state) => ({
+          playCounts: { ...state.playCounts, [id]: (state.playCounts[id] ?? 0) + 1 },
+        })),
 
       createPlaylist: (name, trackIds, coverPath, id) =>
         set((state) => ({
@@ -346,6 +370,8 @@ export const useAppStore = create<AppState>()(
           shuffleEnabled: state.shuffleEnabled,
           repeatMode: state.repeatMode,
           playlists: state.playlists,
+          favoriteTrackIds: state.favoriteTrackIds,
+          playCounts: state.playCounts,
           voiceSearchEnabled: state.voiceSearchEnabled,
           voiceSearchKey: state.voiceSearchKey,
           voiceSearchLang: state.voiceSearchLang,

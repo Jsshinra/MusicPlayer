@@ -29,6 +29,14 @@ function IconDownload() {
   );
 }
 
+function IconHeartNav() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314z" />
+    </svg>
+  );
+}
+
 function IconSearchNav() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
@@ -126,6 +134,7 @@ interface SidebarProps {
 export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylistSelect, onCreatePlaylist }: SidebarProps) {
   const t = useTranslation();
   const libraryCount = useAppStore((s) => s.libraryTracks.length);
+  const favoritesCount = useAppStore((s) => s.favoriteTrackIds.length);
   const playlists = useAppStore((s) => s.playlists);
   const reorderPlaylists = useAppStore((s) => s.reorderPlaylists);
 
@@ -174,6 +183,13 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
             badge={libraryCount > 0 ? libraryCount : undefined}
             active={activeView === "library"}
             onClick={() => onViewChange("library")}
+          />
+          <NavItem
+            icon={<IconHeartNav />}
+            label={t.favoritesTitle}
+            badge={favoritesCount > 0 ? favoritesCount : undefined}
+            active={activeView === "favorites"}
+            onClick={() => onViewChange("favorites")}
           />
           <NavItem
             icon={<IconQueue />}

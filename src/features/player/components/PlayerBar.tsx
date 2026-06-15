@@ -76,6 +76,18 @@ function IconRepeat({ mode }: { mode: RepeatMode }) {
 
 /* ─────────────────────────────────────────────────────────── */
 
+function IconHeart({ filled }: { filled: boolean }) {
+  return filled ? (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314z" />
+    </svg>
+  ) : (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+      <path d="m8 2.748-.717-.737C5.6.281 2.514.878 1.4 3.053c-.523 1.023-.641 2.5.314 4.385.92 1.815 2.834 3.989 6.286 6.357 3.452-2.368 5.365-4.542 6.286-6.357.955-1.886.838-3.362.314-4.385C13.486.878 10.4.28 8.717 2.01L8 2.748zM8 15C-7.333 4.868 3.279-3.04 7.824 1.143c.06.055.119.112.176.171a3.12 3.12 0 0 1 .176-.17C12.72-3.042 23.333 4.867 8 15z" />
+    </svg>
+  );
+}
+
 function IconMiniPlayer() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
@@ -98,6 +110,10 @@ export function PlayerBar({ onExpandNowPlaying, onToggleMiniPlayer, miniPlayerAc
   const repeatMode = useAppStore((s) => s.repeatMode);
   const setShuffleEnabled = useAppStore((s) => s.setShuffleEnabled);
   const setRepeatMode = useAppStore((s) => s.setRepeatMode);
+  const toggleFavorite = useAppStore((s) => s.toggleFavorite);
+  const isCurrentFavorite = useAppStore((s) =>
+    currentTrack ? s.favoriteTrackIds.includes(currentTrack.id) : false
+  );
 
   /* ── derived ─────────────────────────────────────────────── */
   const hasTrack = currentTrack !== null;
@@ -221,6 +237,21 @@ export function PlayerBar({ onExpandNowPlaying, onToggleMiniPlayer, miniPlayerAc
               <p className="text-xs text-zinc-600 italic">Nothing playing</p>
             )}
           </div>
+
+          {/* Favorite toggle */}
+          {currentTrack && (
+            <button
+              type="button"
+              onClick={() => toggleFavorite(currentTrack.id)}
+              aria-label={isCurrentFavorite ? "Remove from favorites" : "Add to favorites"}
+              className={[
+                "shrink-0 transition-colors",
+                isCurrentFavorite ? "text-rose-400 hover:text-rose-300" : "text-zinc-600 hover:text-white",
+              ].join(" ")}
+            >
+              <IconHeart filled={isCurrentFavorite} />
+            </button>
+          )}
         </div>
 
         {/* CENTER — transport controls */}

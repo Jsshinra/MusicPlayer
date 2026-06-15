@@ -4,6 +4,7 @@ import type { Track } from "../../shared/types/music";
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import { LocalLibrarySection } from "../../features/library/components/LocalLibrarySection";
 import { RecentTracksSection } from "../../features/library/components/RecentTracksSection";
+import { FavoritesSection } from "../../features/library/components/FavoritesSection";
 import { QueueSection } from "../../features/library/components/QueueSection";
 import { YoutubeDownloader } from "../../features/downloader/components/YoutubeDownloader";
 import { YoutubeBuscador } from "../../features/downloader/components/YoutubeBuscador";
@@ -23,7 +24,7 @@ import { useAppStore } from "../store/useAppStore";
 import { useVoiceSearch } from "../../features/voice/hooks/useVoiceSearch";
 import { playerOrchestrator } from "../../core/player/player-orchestrator";
 
-export type ActiveView = "library" | "recents" | "queue" | "search" | "download" | "spotify-download" | "playlist-detail" | "settings" | "radio" | "radio-downloads";
+export type ActiveView = "library" | "favorites" | "recents" | "queue" | "search" | "download" | "spotify-download" | "playlist-detail" | "settings" | "radio" | "radio-downloads";
 
 export default function AppLayout() {
   const t = useTranslation();
@@ -431,6 +432,7 @@ export default function AppLayout() {
             <RadioDownloadsSection onBack={() => setActiveView("radio")} />
           )}
           {activeView === "library" && <LocalLibrarySection onToast={showToast} />}
+          {activeView === "favorites" && <FavoritesSection onToast={showToast} />}
           {activeView === "recents" && <RecentTracksSection />}
           {activeView === "queue" && <QueueSection />}
           {activeView === "settings" && <SettingsView onMusicDirChange={handleMusicDirChange} />}

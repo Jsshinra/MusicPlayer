@@ -32,6 +32,9 @@ type Translations = {
   artists: string
   albums: string
   titleColumn: string
+  sortRecent: string
+  sortAZ: string
+  sortMostPlayed: string
   backToArtists: string
   backToAlbums: string
   unknownAlbum: string
@@ -71,6 +74,9 @@ type Translations = {
   recentlyPlayedTitle: string
   nothingPlayedYet: string
   songsWillAppearHere: string
+  favoritesTitle: string
+  noFavoritesYet: string
+  favoritesWillAppearHere: string
   clear: string
   playlist: string
   playAll: string
@@ -241,6 +247,9 @@ const es: Translations = {
   artists: 'Artistas',
   albums: 'Álbumes',
   titleColumn: 'Título',
+  sortRecent: 'Recientes',
+  sortAZ: 'A-Z',
+  sortMostPlayed: 'Más escuchadas',
   backToArtists: 'Artistas',
   backToAlbums: 'Álbumes',
   unknownAlbum: 'Álbum desconocido',
@@ -280,6 +289,9 @@ const es: Translations = {
   recentlyPlayedTitle: 'Reproducidas recientemente',
   nothingPlayedYet: 'Nada reproducido aún',
   songsWillAppearHere: 'Las canciones que reproduzcas aparecerán aquí',
+  favoritesTitle: 'Favoritos',
+  noFavoritesYet: 'Sin favoritos aún',
+  favoritesWillAppearHere: 'Marca canciones con el corazón y aparecerán aquí',
   clear: 'Limpiar',
   playlist: 'Playlist',
   playAll: 'Reproducir todo',
@@ -448,6 +460,9 @@ const en: Translations = {
   artists: 'Artists',
   albums: 'Albums',
   titleColumn: 'Title',
+  sortRecent: 'Recent',
+  sortAZ: 'A-Z',
+  sortMostPlayed: 'Most played',
   backToArtists: 'Artists',
   backToAlbums: 'Albums',
   unknownAlbum: 'Unknown album',
@@ -487,6 +502,9 @@ const en: Translations = {
   recentlyPlayedTitle: 'Recently played',
   nothingPlayedYet: 'Nothing played yet',
   songsWillAppearHere: 'Songs you play will appear here',
+  favoritesTitle: 'Favorites',
+  noFavoritesYet: 'No favorites yet',
+  favoritesWillAppearHere: 'Mark songs with the heart and they will appear here',
   clear: 'Clear',
   playlist: 'Playlist',
   playAll: 'Play all',

@@ -52,6 +52,18 @@ function IconSearch() {
   );
 }
 
+function IconHeart({ filled }: { filled: boolean }) {
+  return filled ? (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M8 1.314C12.438-3.248 23.534 4.735 8 15-7.534 4.736 3.562-3.248 8 1.314z" />
+    </svg>
+  ) : (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="m8 2.748-.717-.737C5.6.281 2.514.878 1.4 3.053c-.523 1.023-.641 2.5.314 4.385.92 1.815 2.834 3.989 6.286 6.357 3.452-2.368 5.365-4.542 6.286-6.357.955-1.886.838-3.362.314-4.385C13.486.878 10.4.28 8.717 2.01L8 2.748zM8 15C-7.333 4.868 3.279-3.04 7.824 1.143c.06.055.119.112.176.171a3.12 3.12 0 0 1 .176-.17C12.72-3.042 23.333 4.867 8 15z" />
+    </svg>
+  );
+}
+
 function IconTag() {
   return (
     <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
@@ -355,7 +367,7 @@ interface TrackRowProps {
   onToast?: (msg: string) => void;
 }
 
-function TrackRow({
+export function TrackRow({
   track,
   index,
   isCurrentTrack,
@@ -369,6 +381,9 @@ function TrackRow({
   onToast,
 }: TrackRowProps) {
   const isPlaying = isCurrentTrack && playbackState === "playing";
+  const isFavorite = useAppStore((s) => s.favoriteTrackIds.includes(track.id));
+  const playCount = useAppStore((s) => s.playCounts[track.id] ?? 0);
+  const toggleFavorite = useAppStore((s) => s.toggleFavorite);
 
   return (
     <li className="group relative">
@@ -439,15 +454,44 @@ function TrackRow({
           </span>
         </button>
 
-        {/* Duration */}
-        {track.durationMs > 0 && (
-          <span className="shrink-0 text-[11px] tabular-nums text-zinc-600 group-hover:opacity-0 transition-opacity duration-100">
-            {formatMsToClock(track.durationMs)}
-          </span>
-        )}
+        {/* Play count + favorite indicator + duration — fade out on hover */}
+        <div className="flex shrink-0 items-center gap-2.5 group-hover:opacity-0 transition-opacity duration-100">
+          {playCount > 0 && (
+            <span
+              className="flex items-center gap-1 text-[11px] tabular-nums text-zinc-600"
+              title={`${playCount} ${playCount === 1 ? "reproducción" : "reproducciones"}`}
+            >
+              <svg width="8" height="8" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+                <path d="M3 2.5l11 5.5-11 5.5V2.5z" />
+              </svg>
+              {playCount}
+            </span>
+          )}
+          {isFavorite && (
+            <span className="text-rose-400">
+              <IconHeart filled />
+            </span>
+          )}
+          {track.durationMs > 0 && (
+            <span className="text-[11px] tabular-nums text-zinc-600">
+              {formatMsToClock(track.durationMs)}
+            </span>
+          )}
+        </div>
 
         {/* Action buttons — visible only on hover */}
         <div className="absolute right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-100">
+          <button
+            type="button"
+            aria-label={isFavorite ? `Remove ${track.title} from favorites` : `Add ${track.title} to favorites`}
+            onClick={() => toggleFavorite(track.id)}
+            className={[
+              "flex h-6 w-6 items-center justify-center rounded transition-colors",
+              isFavorite ? "text-rose-400 hover:text-rose-300" : "text-zinc-400 hover:text-white",
+            ].join(" ")}
+          >
+            <IconHeart filled={isFavorite} />
+          </button>
           <AddToPlaylistButton trackId={track.id} onToast={onToast} />
           <SetAlbumButton track={track} onToast={onToast} />
           <button
@@ -520,6 +564,7 @@ function NoResults({ query, onClear }: { query: string; onClear: () => void }) {
 /* ── Main section ──────────────────────────────────────────── */
 
 type LibraryTab = "songs" | "artists" | "albums";
+type SortMode = "recent" | "az" | "plays";
 
 export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => void }) {
   const t = useTranslation();
@@ -528,12 +573,14 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
   const uiDensity = useAppStore((s) => s.uiDensity);
   const showAlbumCovers = useAppStore((s) => s.showAlbumCovers);
   const appendToQueue = useAppStore((s) => s.appendToQueue);
-  const { tracks, pickAndImport, importDroppedFiles, playTrackFromLibrary, playTrackFromPool, removeTrackFromLibrary } =
+  const playCounts = useAppStore((s) => s.playCounts);
+  const { tracks, pickAndImport, importDroppedFiles, playTrackFromPool, removeTrackFromLibrary } =
     useLocalLibrary();
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const [, setOpenMenuTrackId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [sortMode, setSortMode] = useState<SortMode>("recent");
   const [isDragging, setIsDragging] = useState(false);
   const dragCounterRef = useRef(0);
   const [activeTab, setActiveTab] = useState<LibraryTab>("songs");
@@ -572,13 +619,25 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
 
   const filteredTracks = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return tracks;
-    return tracks.filter(
-      (t) =>
-        t.title.toLowerCase().includes(q) ||
-        (t.artist ?? "").toLowerCase().includes(q)
-    );
-  }, [tracks, query]);
+    const matched = !q
+      ? tracks
+      : tracks.filter(
+          (t) =>
+            t.title.toLowerCase().includes(q) ||
+            (t.artist ?? "").toLowerCase().includes(q)
+        );
+
+    if (sortMode === "recent") return matched;
+    // Copy before sorting so we never mutate the store's array.
+    const sorted = [...matched];
+    if (sortMode === "az") {
+      sorted.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }));
+    } else {
+      // "plays" — most played first; ties keep their relative order.
+      sorted.sort((a, b) => (playCounts[b.id] ?? 0) - (playCounts[a.id] ?? 0));
+    }
+    return sorted;
+  }, [tracks, query, sortMode, playCounts]);
 
   // Group tracks by artist for the artists tab
   const artistGroups = useMemo(() => {
@@ -1147,13 +1206,34 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
             </div>
           )}
 
-          {/* Column header */}
+          {/* Column header + sort control */}
           {tracks.length > 0 && (
             <div className="mb-1 flex items-center gap-3 px-3">
               <span className="w-6" />
               <span className="flex-1 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
                 {t.titleColumn}
               </span>
+              <div className="flex items-center gap-1">
+                {([
+                  ["recent", t.sortRecent],
+                  ["az", t.sortAZ],
+                  ["plays", t.sortMostPlayed],
+                ] as const).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setSortMode(mode)}
+                    className={[
+                      "rounded px-2 py-0.5 text-[10px] font-medium uppercase tracking-widest transition-colors",
+                      sortMode === mode
+                        ? "bg-zinc-800 text-zinc-200"
+                        : "text-zinc-700 hover:text-zinc-400",
+                    ].join(" ")}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1174,7 +1254,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
                   compact={uiDensity === "compact"}
                   showCovers={showAlbumCovers}
                   unknownArtist={t.unknownArtist}
-                  onPlay={(tr) => void playTrackFromLibrary(tr)}
+                  onPlay={(tr) => void playTrackFromPool(tr, filteredTracks)}
                   onRemove={(tr) => { void removeTrackFromLibrary(tr); showToast(t.removedFromLibrary(tr.title)); }}
                   onAddToQueue={(tr) => { appendToQueue(tr); showToast(t.addedToQueue(tr.title)); }}
                   onToast={showToast}
