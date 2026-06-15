@@ -60,11 +60,10 @@ export function MiniPlayer({ onClose, onExpand }: MiniPlayerProps) {
   const playbackState     = useAppStore((s) => s.playbackState);
   const progressMs        = useAppStore((s) => s.progressMs);
   const durationMs        = useAppStore((s) => s.durationMs);
-  const currentQueueIndex = useAppStore((s) => s.currentQueueIndex);
 
   const isPlaying  = playbackState === "playing";
   const hasTrack   = currentTrack !== null;
-  const canGoPrev  = hasTrack && currentQueueIndex > 0;
+  const canGoPrev  = hasTrack;
   const canGoNext  = hasTrack;
   const seekMax    = durationMs > 0 ? durationMs : 1;
   const seekValue  = Math.min(progressMs, seekMax);

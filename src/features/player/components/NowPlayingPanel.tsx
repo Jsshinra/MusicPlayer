@@ -105,7 +105,6 @@ export function NowPlayingPanel({ open, onClose }: { open: boolean; onClose: () 
   const progressMs     = useAppStore((s) => s.progressMs);
   const durationMs     = useAppStore((s) => s.durationMs);
   const volume         = useAppStore((s) => s.volume);
-  const currentQueueIndex = useAppStore((s) => s.currentQueueIndex);
   const shuffleEnabled = useAppStore((s) => s.shuffleEnabled);
   const repeatMode     = useAppStore((s) => s.repeatMode);
   const setShuffleEnabled = useAppStore((s) => s.setShuffleEnabled);
@@ -113,7 +112,7 @@ export function NowPlayingPanel({ open, onClose }: { open: boolean; onClose: () 
 
   const isPlaying    = playbackState === "playing";
   const hasTrack     = currentTrack !== null;
-  const canGoPrev    = hasTrack && currentQueueIndex > 0;
+  const canGoPrev    = hasTrack;
   const canGoNext    = hasTrack;
   const seekMax      = durationMs > 0 ? durationMs : 1;
   const seekValue    = Math.min(progressMs, seekMax);

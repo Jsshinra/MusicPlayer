@@ -370,7 +370,7 @@ export default function AppLayout() {
       isPlaying: s.playbackState === 'playing',
       progressMs: s.progressMs,
       durationMs: s.durationMs,
-      canGoPrev: s.currentTrack !== null && s.currentQueueIndex > 0,
+      canGoPrev: s.currentTrack !== null,
       canGoNext: s.currentTrack !== null,
     })
   // eslint-disable-next-line react-hooks/exhaustive-deps

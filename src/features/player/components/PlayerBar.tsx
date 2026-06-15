@@ -95,14 +95,15 @@ export function PlayerBar({ onExpandNowPlaying, onToggleMiniPlayer, miniPlayerAc
   const queue = useAppStore((s) => s.queue);
   const currentQueueIndex = useAppStore((s) => s.currentQueueIndex);
   const shuffleEnabled = useAppStore((s) => s.shuffleEnabled);
-  const shuffleHistory = useAppStore((s) => s.shuffleHistory);
   const repeatMode = useAppStore((s) => s.repeatMode);
   const setShuffleEnabled = useAppStore((s) => s.setShuffleEnabled);
   const setRepeatMode = useAppStore((s) => s.setRepeatMode);
 
   /* ── derived ─────────────────────────────────────────────── */
   const hasTrack = currentTrack !== null;
-  const canGoPrevious = hasTrack && (shuffleEnabled ? shuffleHistory.length > 0 : currentQueueIndex > 0);
+  // Prev always does something when a track is loaded: either jump back or
+  // restart the current track (handled in the orchestrator).
+  const canGoPrevious = hasTrack;
   const canGoNext = hasTrack;
   const queuePosition =
     queue.length > 0 && currentQueueIndex >= 0

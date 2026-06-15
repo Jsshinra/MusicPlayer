@@ -413,11 +413,26 @@ export class PlayerOrchestrator {
     store.setDurationMs(0);
   }
 
+  // If more than this many ms have already played, "previous" restarts the
+  // current track instead of jumping to the previous one (standard player UX).
+  private static readonly PREV_RESTART_THRESHOLD_MS = 7000;
+
   public async previous(): Promise<void> {
     const store = useAppStore.getState();
-    const { queue, currentQueueIndex, shuffleEnabled, shuffleHistory, shuffleOrder } = store;
+    const { queue, currentQueueIndex, progressMs, shuffleEnabled, shuffleHistory, shuffleOrder } = store;
 
     if (queue.length === 0 || !this.activeSource) return;
+
+    // Is there an actual previous track to go back to?
+    const hasPrevious = shuffleEnabled && queue.length > 1
+      ? shuffleHistory.length > 0
+      : currentQueueIndex > 0;
+
+    // Past the threshold (or nowhere to go back to) → restart the current track.
+    if (progressMs >= PlayerOrchestrator.PREV_RESTART_THRESHOLD_MS || !hasPrevious) {
+      await this.seek(0);
+      return;
+    }
 
     if (shuffleEnabled && queue.length > 1) {
       if (shuffleHistory.length === 0) return;
