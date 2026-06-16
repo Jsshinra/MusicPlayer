@@ -132,21 +132,45 @@ function resolveLocalPath(localPath: string | undefined): string | null {
   }
 }
 
+// Interface names created by VMs, containers, VPNs and other virtual stacks.
+// Their IPs are NOT reachable from a phone on the WiFi, so they must never win.
+const VIRTUAL_IFACE = /(vEthernet|WSL|Hyper-V|VirtualBox|VMware|VMnet|Loopback|Default Switch|TAP|Tailscale|ZeroTier|Hamachi|Bluetooth)/i
+
+function isPrivateIPv4(ip: string): boolean {
+  return (
+    ip.startsWith('192.168.') ||
+    ip.startsWith('10.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(ip)
+  )
+}
+
 function pickLanIPv4(): string | null {
   const ifaces = networkInterfaces()
-  // Prefer "Ethernet" or "Wi-Fi" looking interfaces; fall back to first non-loopback IPv4.
-  const candidates: string[] = []
-  for (const [, addrs] of Object.entries(ifaces)) {
+  const candidates: Array<{ address: string; name: string }> = []
+  for (const [name, addrs] of Object.entries(ifaces)) {
     if (!addrs) continue
     for (const a of addrs) {
-      if (a.family === 'IPv4' && !a.internal) {
-        candidates.push(a.address)
-      }
+      if (a.family !== 'IPv4' || a.internal) continue
+      // 169.254.* is APIPA / link-local — a disconnected adapter, never routable.
+      if (a.address.startsWith('169.254.')) continue
+      candidates.push({ address: a.address, name })
     }
   }
-  // Prioritise 192.168.* and 10.* (typical home LANs)
-  const lan = candidates.find((a) => a.startsWith('192.168.') || a.startsWith('10.'))
-  return lan ?? candidates[0] ?? null
+
+  // Score each candidate: a real (non-virtual) NIC on a home-LAN range wins.
+  // This guards against picking a VirtualBox/VMware/WSL/VPN address that the
+  // phone cannot reach even though it sits in a private range.
+  const score = (c: { address: string; name: string }): number => {
+    let s = 0
+    if (!VIRTUAL_IFACE.test(c.name)) s += 100 // strongly prefer a real adapter
+    if (c.address.startsWith('192.168.')) s += 10
+    else if (c.address.startsWith('10.')) s += 8
+    else if (isPrivateIPv4(c.address)) s += 4 // 172.16/12 — often WSL/Docker, lower
+    return s
+  }
+
+  candidates.sort((a, b) => score(b) - score(a))
+  return candidates[0]?.address ?? null
 }
 
 const MIME_BY_EXT: Record<string, string> = {

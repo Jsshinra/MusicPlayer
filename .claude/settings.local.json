@@ -35,7 +35,9 @@
       "Bash(node -e ' *)",
       "Bash(node \"C:\\\\Users\\\\nacho\\\\Documents\\\\GitHub\\\\MusicPlayer\\\\test-uri.js\")",
       "Bash(del \"C:\\\\Users\\\\nacho\\\\Documents\\\\GitHub\\\\MusicPlayer\\\\test-uri.js\")",
-      "Bash(Remove-Item *)"
+      "Bash(Remove-Item *)",
+      "PowerShell(Get-NetFirewallRule *)",
+      "Bash(node *)"
     ]
   }
 }
