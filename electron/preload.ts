@@ -286,20 +286,30 @@ contextBridge.exposeInMainWorld('downloadAPI', {
   startBatchUrls: (urls: string[], outputDir: string): void =>
     ipcRenderer.send('download:start-batch-urls', { urls, outputDir }),
 
-  onProgress: (cb: (data: { percent: number; speed: string; eta: string }) => void) => {
-    ipcRenderer.on('download:progress', (_e, data) => cb(data))
+  // Each on* returns an unsubscribe function that removes only that listener —
+  // several components listen to these channels at the same time.
+  onProgress: (cb: (data: { percent: number; speed: string; eta: string }) => void): (() => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, data: { percent: number; speed: string; eta: string }) => cb(data)
+    ipcRenderer.on('download:progress', listener)
+    return () => { ipcRenderer.removeListener('download:progress', listener) }
   },
 
-  onDone: (cb: (data: { filePath: string }) => void) => {
-    ipcRenderer.on('download:done', (_e, data) => cb(data))
+  onDone: (cb: (data: { filePath: string }) => void): (() => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, data: { filePath: string }) => cb(data)
+    ipcRenderer.on('download:done', listener)
+    return () => { ipcRenderer.removeListener('download:done', listener) }
   },
 
-  onBatchDone: (cb: (data: { count: number }) => void) => {
-    ipcRenderer.on('download:batch-done', (_e, data) => cb(data))
+  onBatchDone: (cb: (data: { count: number }) => void): (() => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, data: { count: number }) => cb(data)
+    ipcRenderer.on('download:batch-done', listener)
+    return () => { ipcRenderer.removeListener('download:batch-done', listener) }
   },
 
-  onError: (cb: (data: { message: string }) => void) => {
-    ipcRenderer.on('download:error', (_e, data) => cb(data))
+  onError: (cb: (data: { message: string }) => void): (() => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, data: { message: string }) => cb(data)
+    ipcRenderer.on('download:error', listener)
+    return () => { ipcRenderer.removeListener('download:error', listener) }
   },
 
   removeAllListeners: (channel: 'download:progress' | 'download:done' | 'download:batch-done' | 'download:error') => {

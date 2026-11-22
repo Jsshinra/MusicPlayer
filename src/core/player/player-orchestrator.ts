@@ -495,6 +495,8 @@ export class PlayerOrchestrator {
   }
 
   public async seek(positionMs: number): Promise<void> {
+    // Nothing loaded yet (e.g. right after launch) — the getter would throw
+    if (!this.activeSource) return;
     await this.activeProvider.seek(positionMs);
     await this.syncStoreWithProvider();
   }

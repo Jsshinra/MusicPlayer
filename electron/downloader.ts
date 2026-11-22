@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron'
 import { spawn, execSync, ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import { extname, join } from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 import ffmpegStatic from 'ffmpeg-static'
 import YTDlpWrap from 'yt-dlp-wrap'
 
@@ -138,6 +139,28 @@ export async function checkDependencies(): Promise<{ ytdlp: boolean; ffmpeg: boo
 }
 
 // ── Progress parsing ──────────────────────────────────────────────────────────
+
+/**
+ * Calls onLine for every complete stdout line. A 'data' chunk can end in the
+ * middle of a line or of a multi-byte UTF-8 character; splitting each chunk on
+ * its own garbled those lines (missed "has already been downloaded", so songs
+ * you already had weren't added to the playlist being downloaded).
+ */
+function onStdoutLines(stream: NodeJS.ReadableStream, onLine: (line: string) => void): void {
+  const decoder = new StringDecoder('utf8')
+  let pending = ''
+  stream.on('data', (chunk: Buffer) => {
+    pending += decoder.write(chunk)
+    const lines = pending.split('\n')
+    pending = lines.pop() ?? ''
+    for (const line of lines) onLine(line)
+  })
+  stream.on('end', () => {
+    pending += decoder.end()
+    if (pending) onLine(pending)
+    pending = ''
+  })
+}
 
 const PROGRESS_RE = /\[download\]\s+([\d.]+)%\s+of\s+[\d.]+\S+\s+at\s+([\d.]+\S+)\s+ETA\s+(\S+)/
 const PLAYLIST_ITEM_RE = /\[download\] Downloading item (\d+) of (\d+)/
@@ -382,7 +405,7 @@ export async function searchAlbumTracklist(artist: string, album: string): Promi
 // ── Batch URL download ──────────────────────────────────────────────────────
 
 export function startBatchUrlDownload(urls: string[], outputDir: string, win: BrowserWindow): void {
-  if (activeProcesses.size > 0) {
+  if (isDownloadBusy()) {
     win.webContents.send('download:error', { message: 'A download is already in progress.' })
     return
   }
@@ -400,6 +423,13 @@ export interface DownloadOptions {
 // Spotify batches). We track them all so a cancel tears down the whole set,
 // and so a second download request is rejected while any are alive.
 const activeProcesses: Set<ChildProcess> = new Set()
+// True from the moment a download is accepted until its processes are spawned
+// (playlist expansion is async — without this a double click started two).
+let isStartingDownload = false
+
+function isDownloadBusy(): boolean {
+  return isStartingDownload || activeProcesses.size > 0
+}
 // Processes killed by the user — their close/error events should be ignored
 // rather than reported to the UI.
 const cancelledProcesses: WeakSet<ChildProcess> = new WeakSet()
@@ -454,11 +484,19 @@ async function expandPlaylist(playlistUrl: string): Promise<string[] | null> {
 }
 
 export async function startDownload(opts: DownloadOptions, win: BrowserWindow): Promise<void> {
-  if (activeProcesses.size > 0) {
+  if (isDownloadBusy()) {
     win.webContents.send('download:error', { message: 'A download is already in progress.' })
     return
   }
+  isStartingDownload = true
+  try {
+    await startDownloadUnguarded(opts, win)
+  } finally {
+    isStartingDownload = false
+  }
+}
 
+async function startDownloadUnguarded(opts: DownloadOptions, win: BrowserWindow): Promise<void> {
   // Playlist URL → expand to individual URLs, then run in parallel via the
   // same batch runner used for Spotify.
   if (PLAYLIST_URL_RE.test(opts.url)) {
@@ -507,31 +545,29 @@ export async function startDownload(opts: DownloadOptions, win: BrowserWindow): 
   // Paths skipped by --no-overwrites that already exist on disk
   const alreadyDownloaded: string[] = []
 
-  proc.stdout.on('data', (chunk: Buffer) => {
-    for (const rawLine of chunk.toString('utf8').split('\n')) {
-      const line = rawLine.trimEnd()
-      if (!line) continue
+  onStdoutLines(proc.stdout, (rawLine) => {
+    const line = rawLine.trimEnd()
+    if (!line) return
 
-      // Playlist item counter: "[download] Downloading item 2 of 10"
-      const itemMatch = PLAYLIST_ITEM_RE.exec(line)
-      if (itemMatch) {
-        playlistIndex = parseInt(itemMatch[1], 10)
-        playlistCount = parseInt(itemMatch[2], 10)
-      }
+    // Playlist item counter: "[download] Downloading item 2 of 10"
+    const itemMatch = PLAYLIST_ITEM_RE.exec(line)
+    if (itemMatch) {
+      playlistIndex = parseInt(itemMatch[1], 10)
+      playlistCount = parseInt(itemMatch[2], 10)
+    }
 
-      // Track skipped because the file already exists
-      const alreadyMatch = ALREADY_DOWNLOADED_RE.exec(line)
-      if (alreadyMatch) {
-        alreadyDownloaded.push(alreadyMatch[1])
-      }
+    // Track skipped because the file already exists
+    const alreadyMatch = ALREADY_DOWNLOADED_RE.exec(line)
+    if (alreadyMatch) {
+      alreadyDownloaded.push(alreadyMatch[1])
+    }
 
-      const progress = parseProgress(line)
-      if (progress) {
-        win.webContents.send('download:progress', {
-          ...progress,
-          ...(playlistCount !== undefined ? { playlistIndex, playlistCount } : {}),
-        })
-      }
+    const progress = parseProgress(line)
+    if (progress) {
+      win.webContents.send('download:progress', {
+        ...progress,
+        ...(playlistCount !== undefined ? { playlistIndex, playlistCount } : {}),
+      })
     }
   })
 
@@ -710,26 +746,24 @@ function runParallelBatch(
     procs.push(proc)
     activeProcesses.add(proc)
 
-    proc.stdout.on('data', (buf: Buffer) => {
-      for (const rawLine of buf.toString('utf8').split('\n')) {
-        const line = rawLine.trimEnd()
-        if (!line) continue
+    onStdoutLines(proc.stdout, (rawLine) => {
+      const line = rawLine.trimEnd()
+      if (!line) return
 
-        if (line.startsWith('[ExtractAudio] Destination:')) {
-          completedTracks++
-          emitProgressPulse()
-          continue
-        }
-
-        const alreadyMatch = ALREADY_DOWNLOADED_RE.exec(line)
-        if (alreadyMatch) {
-          alreadyDownloaded.push(alreadyMatch[1])
-          completedTracks++
-          emitProgressPulse()
-        }
-        // Per-track % streams are not forwarded — with N parallel workers
-        // those pulses would fight each other and make the UI flicker.
+      if (line.startsWith('[ExtractAudio] Destination:')) {
+        completedTracks++
+        emitProgressPulse()
+        return
       }
+
+      const alreadyMatch = ALREADY_DOWNLOADED_RE.exec(line)
+      if (alreadyMatch) {
+        alreadyDownloaded.push(alreadyMatch[1])
+        completedTracks++
+        emitProgressPulse()
+      }
+      // Per-track % streams are not forwarded — with N parallel workers
+      // those pulses would fight each other and make the UI flicker.
     })
 
     proc.stderr.on('data', (buf: Buffer) => {
@@ -762,7 +796,7 @@ export function startSpotifyDownload(
   outputDir: string,
   win: BrowserWindow
 ): void {
-  if (activeProcesses.size > 0) {
+  if (isDownloadBusy()) {
     win.webContents.send('download:error', { message: 'A download is already in progress.' })
     return
   }

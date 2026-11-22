@@ -37,6 +37,8 @@ export function useDownloader() {
   const [state, setState] = useState<DownloadState>(IDLE_STATE)
 
   const isMounted        = useRef(true)
+  // Set synchronously on start so a double click can't launch a second download
+  const isStartingOrRunning = useRef(false)
   const pendingPlaylistId = useRef<string | null>(null)
   const pendingImports   = useRef<Promise<void>[]>([])
 
@@ -46,12 +48,12 @@ export function useDownloader() {
   }, [])
 
   useEffect(() => {
-    api.onProgress(({ percent, speed, eta, playlistIndex, playlistCount }) => {
+    const offProgress = api.onProgress(({ percent, speed, eta, playlistIndex, playlistCount }) => {
       if (!isMounted.current || activeOwnerId !== instanceId) return
       setState((s) => ({ ...s, status: 'downloading', percent, speed, eta, playlistIndex, playlistCount }))
     })
 
-    api.onDone(({ filePath }) => {
+    const offDone = api.onDone(({ filePath }) => {
       if (activeOwnerId !== instanceId) return
 
       const playlistIdAtEvent = pendingPlaylistId.current
@@ -106,15 +108,17 @@ export function useDownloader() {
       }
     }
 
-    api.onBatchDone(async () => {
+    const offBatchDone = api.onBatchDone(async () => {
       if (activeOwnerId !== instanceId) return
+      isStartingOrRunning.current = false
       const playlistId = pendingPlaylistId.current
       pendingPlaylistId.current = null
       await finalizePlaylist(playlistId)
     })
 
-    api.onError(({ message }) => {
+    const offError = api.onError(({ message }) => {
       if (activeOwnerId !== instanceId) return
+      isStartingOrRunning.current = false
       const playlistId = pendingPlaylistId.current
       pendingPlaylistId.current = null
 
@@ -125,14 +129,16 @@ export function useDownloader() {
     })
 
     return () => {
-      api.removeAllListeners('download:progress')
-      api.removeAllListeners('download:done')
-      api.removeAllListeners('download:batch-done')
-      api.removeAllListeners('download:error')
+      offProgress()
+      offDone()
+      offBatchDone()
+      offError()
     }
   }, [api, instanceId])
 
   const start = useCallback(async (url: string, playlistName?: string) => {
+    if (isStartingOrRunning.current) return
+    isStartingOrRunning.current = true
     activeOwnerId = instanceId
     pendingImports.current = []
 
@@ -150,6 +156,8 @@ export function useDownloader() {
   }, [api, instanceId])
 
   const startSpotify = useCallback(async (tracks: SpotifyTrack[], playlistName: string) => {
+    if (isStartingOrRunning.current) return
+    isStartingOrRunning.current = true
     activeOwnerId = instanceId
     pendingImports.current = []
 
@@ -168,6 +176,7 @@ export function useDownloader() {
   }, [api, instanceId])
 
   const cancel = useCallback(() => {
+    isStartingOrRunning.current = false
     api.cancel()
     activeOwnerId = null
     pendingImports.current = []
@@ -184,6 +193,8 @@ export function useDownloader() {
   }, [api])
 
   const startBatchUrls = useCallback(async (urls: string[]) => {
+    if (isStartingOrRunning.current) return
+    isStartingOrRunning.current = true
     activeOwnerId = instanceId
     pendingImports.current = []
     pendingPlaylistId.current = null
@@ -193,6 +204,7 @@ export function useDownloader() {
   }, [api, instanceId])
 
   const reset = useCallback(() => {
+    isStartingOrRunning.current = false
     activeOwnerId = null
     pendingImports.current = []
     pendingPlaylistId.current = null

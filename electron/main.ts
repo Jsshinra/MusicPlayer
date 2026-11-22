@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, protocol, shell, Tray } from 'electron'
 import { autoUpdater } from 'electron-updater'
 import { fileURLToPath } from 'node:url'
-import { extname, join, resolve } from 'node:path'
+import { extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { existsSync, mkdirSync, readdirSync, rmSync, watch } from 'node:fs'
 import {
   startDownload,
@@ -288,8 +288,9 @@ ipcMain.handle('library:scan-music-dir', (): string[] => {
 })
 ipcMain.handle('library:delete-file', (_e, filePath: string): void => {
   // Only delete files that live inside the MusicApp folder as a safety guard
-  const musicDir = getMusicAppDir()
-  if (!resolve(filePath).toLowerCase().startsWith(resolve(musicDir).toLowerCase())) return
+  // A prefix check let "MusicApp2\\x" through — require a real child path
+  const rel = relative(resolve(getMusicAppDir()), resolve(filePath))
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return
   try { rmSync(filePath, { force: true }) } catch { /* already gone */ }
 })
 ipcMain.handle('library:get-dominant-color', (_e, artworkUrl: string): string | null => {

@@ -735,7 +735,7 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
 
   // Album download event listeners (set up once on mount)
   useEffect(() => {
-    window.downloadAPI.onDone(({ filePath }) => {
+    const offDone = window.downloadAPI.onDone(({ filePath }) => {
       if (!albumDownloadActiveRef.current) return;
       albumDownloadCountRef.current++;
       setAlbumDownloadCount(albumDownloadCountRef.current);
@@ -764,13 +764,13 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
       }).catch(() => {});
     });
 
-    window.downloadAPI.onBatchDone(() => {
+    const offBatchDone = window.downloadAPI.onBatchDone(() => {
       if (!albumDownloadActiveRef.current) return;
       albumDownloadActiveRef.current = false;
       setAlbumCompletion({ status: "done", downloaded: albumDownloadCountRef.current });
     });
 
-    window.downloadAPI.onError(({ message }) => {
+    const offError = window.downloadAPI.onError(({ message }) => {
       if (!albumDownloadActiveRef.current) return;
       albumDownloadActiveRef.current = false;
       if (albumDownloadCountRef.current > 0) {
@@ -780,7 +780,12 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
       }
     });
 
-    return () => { albumDownloadActiveRef.current = false; };
+    return () => {
+      albumDownloadActiveRef.current = false;
+      offDone();
+      offBatchDone();
+      offError();
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

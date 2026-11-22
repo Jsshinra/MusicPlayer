@@ -51,16 +51,22 @@ async function connect(): Promise<void> {
 
   isConnecting = true
 
-  try {
-    const client = new Client({ clientId: CLIENT_ID })
+  const client = new Client({ clientId: CLIENT_ID })
+  // A failed/errored client was dropped without destroy(), leaking a socket and
+  // its listeners on every 15s retry while Discord was closed.
+  const discard = () => {
+    if (rpc === client) rpc = null
+    client.destroy().catch(() => { })
+  }
 
+  try {
     client.on('disconnected', () => {
-      rpc = null
+      if (rpc === client) rpc = null
       scheduleReconnect()
     })
 
     client.on('error', () => {
-      rpc = null
+      discard()
       scheduleReconnect()
     })
 
@@ -78,7 +84,7 @@ async function connect(): Promise<void> {
     }
   } catch (err) {
     isConnecting = false
-    rpc = null
+    discard()
     console.warn('[discord] connection failed, retrying in 15s:', err)
     scheduleReconnect()
   }

@@ -1,10 +1,69 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist, type StorageValue } from "zustand/middleware";
 import { SourceType, PlaybackState, Track, Playlist } from "../../shared/types/music";
 import { localPathToFileUri } from "../../shared/utils/local-file-uri";
 import type { Language } from "../../shared/i18n/translations";
  
 const MAX_RECENT_TRACKS = 20;
+
+/** Caches fn's result per input reference, so unchanged arrays map to the same output object. */
+function memoByRef<A, R>(fn: (input: A) => R): (input: A) => R {
+  let lastInput: A | undefined;
+  let lastOutput: R;
+  let hasValue = false;
+  return (input) => {
+    if (!hasValue || input !== lastInput) {
+      lastInput = input;
+      lastOutput = fn(input);
+      hasValue = true;
+    }
+    return lastOutput;
+  };
+}
+
+/**
+ * Persist storage that skips the write when no persisted field changed.
+ * persist() saves on EVERY set(), and the player's 250ms sync loop sets
+ * progress 4x/s — that serialized the whole store (~500KB, the queue copies
+ * the library) and pushed it through sync IPC each time. Fields are compared
+ * by reference; partialize memoizes the derived arrays so they stay stable.
+ */
+function createSkipUnchangedStorage<S extends Record<string, unknown>>() {
+  let lastState: S | null = null;
+  const isSame = (a: S, b: S) => {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+  };
+  return {
+    getItem: (name: string): StorageValue<S> | null => {
+      const raw = window.electronStore.getItem(name);
+      return raw ? (JSON.parse(raw) as StorageValue<S>) : null;
+    },
+    setItem: (name: string, value: StorageValue<S>) => {
+      if (lastState && isSame(lastState, value.state)) return;
+      lastState = value.state;
+      window.electronStore.setItem(name, JSON.stringify(value));
+    },
+    removeItem: (name: string) => {
+      lastState = null;
+      window.electronStore.removeItem(name);
+    },
+  };
+}
+
+// Keep artworkUrl only if it's a persistent file:// URI.
+// Blob URLs and data: URLs are session-only and must be stripped.
+const stripArtwork = ({ artworkUrl, ...track }: Track): Track => ({
+  ...track,
+  artworkUrl: artworkUrl?.startsWith('file://') ? artworkUrl : undefined,
+  uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
+});
+const persistLibrary = memoByRef((tracks: Track[]) =>
+  tracks.filter((track) => Boolean(track.localPath)).map(stripArtwork));
+const persistRecents = memoByRef((tracks: Track[]) =>
+  tracks.filter((track) => Boolean(track.localPath)).map(stripArtwork));
+const persistQueue = memoByRef((tracks: Track[]) => tracks.map(stripArtwork));
+const persistCurrentTrack = memoByRef((track: Track | null) => (track ? stripArtwork(track) : null));
 
 /** Minimal title cleanup applied when loading persisted tracks from the store. */
 function cleanStoredTitle(title: string | undefined): string {
@@ -363,40 +422,14 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: "music-player-store",
-      storage: createJSONStorage(() => ({
-        getItem: (name: string) => window.electronStore.getItem(name),
-        setItem: (name: string, value: string) => window.electronStore.setItem(name, value),
-        removeItem: (name: string) => window.electronStore.removeItem(name),
-      })),
+      storage: createSkipUnchangedStorage(),
       partialize: (state) => {
-        // Keep artworkUrl only if it's a persistent file:// URI.
-        // Blob URLs and data: URLs are session-only and must be stripped.
-        const stripArtwork = ({ artworkUrl, ...track }: Track) => ({
-          ...track,
-          artworkUrl: artworkUrl?.startsWith('file://') ? artworkUrl : undefined,
-          uri: track.localPath ? localPathToFileUri(track.localPath) : track.uri,
-        });
-
-        const persistedLibrary = state.libraryTracks
-          .filter((track) => Boolean(track.localPath))
-          .map(stripArtwork);
-
-        const persistedRecents = state.recentTracks
-          .filter((track) => Boolean(track.localPath))
-          .map(stripArtwork);
-
-        const persistedQueue = state.queue.map(stripArtwork);
-
-        const persistedCurrentTrack = state.currentTrack
-          ? stripArtwork(state.currentTrack)
-          : null;
-
         return {
-          libraryTracks: persistedLibrary,
-          recentTracks: persistedRecents,
-          queue: persistedQueue,
+          libraryTracks: persistLibrary(state.libraryTracks),
+          recentTracks: persistRecents(state.recentTracks),
+          queue: persistQueue(state.queue),
           currentQueueIndex: state.currentQueueIndex,
-          currentTrack: persistedCurrentTrack,
+          currentTrack: persistCurrentTrack(state.currentTrack),
           volume: state.volume,
           searchQuery: state.searchQuery,
           shuffleEnabled: state.shuffleEnabled,

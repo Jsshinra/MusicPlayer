@@ -173,10 +173,11 @@ interface Window {
     startSpotify(tracks: SpotifyTrack[], outputDir: string): void
     startBatchUrls(urls: string[], outputDir: string): void
     cancel(): void
-    onProgress(cb: (data: { percent: number; speed: string; eta: string; playlistIndex?: number; playlistCount?: number }) => void): void
-    onDone(cb: (data: { filePath: string }) => void): void
-    onBatchDone(cb: (data: { count: number }) => void): void
-    onError(cb: (data: { message: string }) => void): void
+    /** Each on* returns a function that removes just that listener. */
+    onProgress(cb: (data: { percent: number; speed: string; eta: string; playlistIndex?: number; playlistCount?: number }) => void): () => void
+    onDone(cb: (data: { filePath: string }) => void): () => void
+    onBatchDone(cb: (data: { count: number }) => void): () => void
+    onError(cb: (data: { message: string }) => void): () => void
     removeAllListeners(channel: 'download:progress' | 'download:done' | 'download:batch-done' | 'download:error'): void
   }
 }

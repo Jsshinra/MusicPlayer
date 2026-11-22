@@ -301,25 +301,45 @@ export default function AppLayout() {
     window.discordAPI.setEnabled(discordRpcEnabled)
   }, [discordRpcEnabled])
 
-  // Discord Rich Presence — send update when track or playback state changes
-  useEffect(() => {
-    if (!discordRpcEnabled) return
+  // Progress last sent to Discord and when, to detect seeks
+  const discordSentRef = useRef<{ progressMs: number; at: number }>({ progressMs: 0, at: 0 })
+
+  const sendDiscordUpdate = (progressMs: number) => {
+    discordSentRef.current = { progressMs, at: Date.now() }
     window.discordAPI.update(
       currentTrackForRpc
         ? {
             title: currentTrackForRpc.title,
             artist: currentTrackForRpc.artist,
             album: currentTrackForRpc.album,
-            progressMs: progressMsForRpc,
+            progressMs,
             durationMs: currentTrackForRpc.durationMs,
             youtubeId: currentTrackForRpc.youtubeId,
           }
         : null,
       playbackStateForRpc === 'playing'
     )
+  }
+
+  // Discord Rich Presence — send update when track or playback state changes
+  useEffect(() => {
+    if (!discordRpcEnabled) return
+    sendDiscordUpdate(progressMsForRpc)
   // progressMs is intentionally excluded — we only re-send on track/state change
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentTrackForRpc?.id, playbackStateForRpc, discordRpcEnabled])
+
+  // Discord Rich Presence — re-send after a seek. Discord extrapolates the time
+  // from the timestamps it got, so only a jump away from that estimate needs an update.
+  useEffect(() => {
+    if (!discordRpcEnabled || !currentTrackForRpc) return
+    const sent = discordSentRef.current
+    const expected = playbackStateForRpc === 'playing'
+      ? sent.progressMs + (Date.now() - sent.at)
+      : sent.progressMs
+    if (Math.abs(progressMsForRpc - expected) > 2500) sendDiscordUpdate(progressMsForRpc)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progressMsForRpc])
 
   // Discord Rich Presence — update view label when browsing
   useEffect(() => {
