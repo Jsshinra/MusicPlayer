@@ -59,11 +59,14 @@ export function WifiShareModal({ onClose }: Props) {
       token: session.token,
       name: 'Lumen Desktop',
     }
+    // Standard dark-on-light modules: html5-qrcode (zxing) on the mobile app
+    // cannot decode inverted QR codes, so the palette must NOT be flipped to
+    // match the dark UI. margin >= 4 keeps the quiet zone the spec requires.
     QRCode.toDataURL(JSON.stringify(payload), {
       errorCorrectionLevel: 'M',
-      margin: 1,
+      margin: 4,
       width: 320,
-      color: { dark: '#ffffff', light: '#09090b' },
+      color: { dark: '#09090b', light: '#ffffff' },
     })
       .then((url) => setQrDataUrl(url))
       .catch((err) => {
