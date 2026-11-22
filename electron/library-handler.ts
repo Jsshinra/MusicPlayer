@@ -1,7 +1,7 @@
 import { app, dialog, nativeImage } from 'electron'
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { get as httpsGet } from 'node:https'
 import { basename, extname, join, resolve } from 'node:path'
 import { parseFile } from 'music-metadata'
@@ -359,20 +359,47 @@ export async function pickAndSavePlaylistCover(): Promise<string | null> {
 
 // ── Album tag writing ────────────────────────────────────────────────────────
 
-export function writeAlbumTag(filePath: string, album: string): Promise<void> {
-  return new Promise((resolve) => {
-    const ext = extname(filePath)
-    const tmpPath = filePath.replace(ext, `_tmp${ext}`)
-    execFile(getFfmpegPath(), [
-      '-i', filePath,
-      '-metadata', `album=${album}`,
-      '-codec', 'copy',
-      '-y',
-      tmpPath,
-    ], (err) => {
-      if (err) { resolve(); return }
-      try { renameSync(tmpPath, filePath) } catch {}
-      resolve()
+/**
+ * Rewrites the album tag in place. ffmpeg writes to a temp file OUTSIDE the
+ * music folder (a leftover `_tmp.mp3` there used to be imported as a duplicate
+ * track), which then replaces the original. Rejects on failure so the UI
+ * doesn't report a save that didn't happen.
+ */
+export async function writeAlbumTag(filePath: string, album: string): Promise<void> {
+  const tmpDir = join(app.getPath('userData'), 'tag-tmp')
+  mkdirSync(tmpDir, { recursive: true })
+  const tmpPath = join(tmpDir, `${createHash('sha1').update(filePath + Date.now()).digest('hex')}${extname(filePath)}`)
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      execFile(getFfmpegPath(), [
+        '-i', filePath,
+        '-metadata', `album=${album}`,
+        '-codec', 'copy',
+        '-y',
+        tmpPath,
+      ], (err) => (err ? reject(err) : resolve()))
     })
-  })
+    await replaceFile(tmpPath, filePath)
+  } finally {
+    try { rmSync(tmpPath, { force: true }) } catch { /* already moved */ }
+  }
+}
+
+/** Moves src over dest. Retries while dest is locked (e.g. being played); falls back to copy across drives. */
+async function replaceFile(src: string, dest: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(src, dest)
+      return
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code === 'EXDEV') {
+        copyFileSync(src, dest)
+        return
+      }
+      if (attempt >= 10 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw err
+      await new Promise((r) => setTimeout(r, 200))
+    }
+  }
 }

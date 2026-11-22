@@ -271,6 +271,9 @@ function SetAlbumButton({ track, onToast }: { track: Track; onToast?: (msg: stri
       updateLibraryTrack(track.id, { album });
       setOpen(false);
       onToast?.(t.albumSaved);
+    } catch (err) {
+      console.error("[library] album tag write failed:", err);
+      onToast?.(t.albumSaveFailed);
     } finally {
       setSaving(false);
     }
@@ -755,6 +758,9 @@ export function LocalLibrarySection({ onToast }: { onToast?: (msg: string) => vo
           youtubeId: meta.youtubeId,
         };
         useAppStore.getState().appendLibraryTracks([track]);
+        // Another download listener may have imported this file first (without the album) —
+        // appendLibraryTracks then skips it, so set the album explicitly.
+        if (albumName) useAppStore.getState().updateLibraryTrack(track.id, { album: albumName });
       }).catch(() => {});
     });
 

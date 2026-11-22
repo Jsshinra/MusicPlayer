@@ -1,7 +1,7 @@
 import { app, BrowserWindow } from 'electron'
 import { spawn, execSync, ChildProcess } from 'node:child_process'
-import { existsSync, readdirSync, writeFileSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
+import { extname, join } from 'node:path'
 import ffmpegStatic from 'ffmpeg-static'
 import YTDlpWrap from 'yt-dlp-wrap'
 
@@ -34,6 +34,99 @@ async function ensureYtdlp(): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+// ── Self-update ───────────────────────────────────────────────────────────────
+// YouTube regularly breaks old yt-dlp builds (typically HTTP 403 on music
+// videos), and the binary used to be downloaded once and never touched again.
+// Update it once per app launch; every yt-dlp spawn waits for it via ytdlpReady().
+
+let ytdlpUpdatePromise: Promise<void> | null = null
+const YTDLP_UPDATE_TIMEOUT_MS = 30_000
+
+export function updateYtdlp(): Promise<void> {
+  if (!ytdlpUpdatePromise) {
+    ytdlpUpdatePromise = (async () => {
+      if (!(await ensureYtdlp())) return
+      await new Promise<void>((resolve) => {
+        const proc = spawn(getYtdlpBinaryPath(), ['-U'], {
+          shell: false,
+          env: { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' },
+        })
+        const timer = setTimeout(() => { killProcess(proc); resolve() }, YTDLP_UPDATE_TIMEOUT_MS)
+        proc.stdout.on('data', (b: Buffer) => console.log('[yt-dlp -U]', b.toString('utf8').trim()))
+        proc.on('close', () => { clearTimeout(timer); resolve() })
+        proc.on('error', () => { clearTimeout(timer); resolve() })
+      })
+    })()
+  }
+  return ytdlpUpdatePromise
+}
+
+/** Resolves once any in-flight self-update has finished (never rejects). */
+export function ytdlpReady(): Promise<void> {
+  return ytdlpUpdatePromise ?? Promise.resolve()
+}
+
+// ── Isolated downloads (radio / mix) ──────────────────────────────────────────
+// Radio and mix downloads can run at the same time as a regular download, and
+// all of them detect new files by diffing a folder. Sharing the music folder,
+// each one "saw" the others' files: a radio track got added to the playlist
+// being downloaded, and downloaded songs got flagged as radio downloads (so
+// "delete all" in Radio downloads removed them from disk).
+// Radio/mix now download into their own subfolder; their files are moved into
+// the music folder and registered here so regular downloads skip them.
+
+const claimedByIsolatedJobs = new Set<string>()
+const claimKey = (p: string) => p.toLowerCase()
+
+export function isClaimedByIsolatedJob(filePath: string): boolean {
+  return claimedByIsolatedJobs.has(claimKey(filePath))
+}
+
+const ISOLATED_DIR_PREFIX = '.lumen-tmp-'
+
+/** Creates a unique private download folder inside outputDir (one per yt-dlp process). */
+export function prepareIsolatedDir(outputDir: string, label: string): string {
+  const dir = join(outputDir, `${ISOLATED_DIR_PREFIX}${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`)
+  mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+/** Removes private folders left behind by a crash or a killed process. Call at startup. */
+export function cleanupStaleIsolatedDirs(outputDir: string): void {
+  try {
+    for (const name of readdirSync(outputDir)) {
+      if (name.startsWith(ISOLATED_DIR_PREFIX)) removeIsolatedDir(join(outputDir, name))
+    }
+  } catch { /* ignore */ }
+}
+
+export function removeIsolatedDir(dir: string): void {
+  try { rmSync(dir, { recursive: true, force: true }) } catch { /* ignore */ }
+}
+
+/** Moves every MP3 from the private folder into outputDir (never overwriting) and returns the final paths. */
+export function moveIsolatedMp3s(isolatedDir: string, outputDir: string): string[] {
+  const moved: string[] = []
+  let files: string[] = []
+  try { files = readdirSync(isolatedDir) } catch { return moved }
+  for (const fileName of files) {
+    if (!fileName.toLowerCase().endsWith('.mp3')) continue
+    const ext = extname(fileName)
+    const base = fileName.slice(0, -ext.length)
+    let dest = join(outputDir, fileName)
+    for (let i = 1; existsSync(dest); i++) dest = join(outputDir, `${base} (${i})${ext}`)
+    try {
+      renameSync(join(isolatedDir, fileName), dest)
+      claimedByIsolatedJobs.add(claimKey(dest))
+      moved.push(dest)
+    } catch (err) {
+      console.error('[download] could not move', fileName, err)
+    }
+  }
+  removeIsolatedDir(isolatedDir)
+  return moved
 }
 
 export async function checkDependencies(): Promise<{ ytdlp: boolean; ffmpeg: boolean }> {
@@ -460,6 +553,7 @@ export async function startDownload(opts: DownloadOptions, win: BrowserWindow): 
     // on a playlist (downloading N tracks) then exit non-zero due to one unavailable video.
     const newMp3s = readdirSync(opts.outputDir)
       .filter(f => f.toLowerCase().endsWith('.mp3') && !existingMp3s.has(f))
+      .filter(f => !isClaimedByIsolatedJob(join(opts.outputDir, f)))
 
     // Emit done for every newly downloaded track
     for (const fileName of newMp3s) {
@@ -561,6 +655,7 @@ function runParallelBatch(
 
     const newMp3s = readdirSync(outputDir)
       .filter((f) => f.toLowerCase().endsWith('.mp3') && !existingMp3s.has(f))
+      .filter((f) => !isClaimedByIsolatedJob(join(outputDir, f)))
     for (const fileName of newMp3s) {
       win.webContents.send('download:done', { filePath: join(outputDir, fileName) })
     }

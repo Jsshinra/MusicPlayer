@@ -1,17 +1,21 @@
 import { BrowserWindow } from 'electron'
 import { spawn, ChildProcess } from 'node:child_process'
-import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { getYtdlpPath, getFfmpegPath } from './downloader'
+import { getYtdlpPath, getFfmpegPath, prepareIsolatedDir, moveIsolatedMp3s, removeIsolatedDir } from './downloader'
+
+const MIX_TMP_DIR = 'mix'
 
 const MIX_LIMIT = 10
 
 let mixProcess: ChildProcess | null = null
 let isCancelling = false
+// Per-process flag: a cancelled process may close after a new one started
+const cancelledProcs = new WeakSet<ChildProcess>()
 
 export function cancelMix(): void {
   isCancelling = true
   if (mixProcess) {
+    cancelledProcs.add(mixProcess)
     const pid = mixProcess.pid
     if (pid) {
       if (process.platform === 'win32') {
@@ -94,9 +98,8 @@ export async function startMixDownload(
     if (isCancelling) break
 
     const url = `https://www.youtube.com/watch?v=${id}`
-    const existingMp3s = new Set(
-      readdirSync(outputDir).filter((f) => f.toLowerCase().endsWith('.mp3'))
-    )
+    // Private folder so a concurrent regular download can't pick up this file (and vice versa)
+    const isolatedDir = prepareIsolatedDir(outputDir, MIX_TMP_DIR)
 
     await new Promise<void>((resolve) => {
       const proc = spawn(getYtdlpPath(), [
@@ -108,7 +111,7 @@ export async function startMixDownload(
         '--embed-thumbnail',
         '--convert-thumbnails', 'jpg',
         '--ffmpeg-location', getFfmpegPath(),
-        '-o', join(outputDir, '%(title)s.%(ext)s'),
+        '-o', join(isolatedDir, '%(title)s.%(ext)s'),
         url,
       ], {
         shell: false,
@@ -118,14 +121,11 @@ export async function startMixDownload(
       mixProcess = proc
 
       proc.on('close', () => {
-        mixProcess = null
-        if (isCancelling) { resolve(); return }
+        if (mixProcess === proc) mixProcess = null
+        if (cancelledProcs.has(proc) || isCancelling) { removeIsolatedDir(isolatedDir); resolve(); return }
 
-        const newMp3s = readdirSync(outputDir)
-          .filter((f) => f.toLowerCase().endsWith('.mp3') && !existingMp3s.has(f))
-
-        for (const fileName of newMp3s) {
-          win.webContents.send('mix:track-ready', { filePath: join(outputDir, fileName) })
+        for (const filePath of moveIsolatedMp3s(isolatedDir, outputDir)) {
+          win.webContents.send('mix:track-ready', { filePath })
         }
 
         done++
@@ -133,7 +133,7 @@ export async function startMixDownload(
         resolve()
       })
 
-      proc.on('error', () => { mixProcess = null; resolve() })
+      proc.on('error', () => { if (mixProcess === proc) mixProcess = null; removeIsolatedDir(isolatedDir); resolve() })
     })
   }
 

@@ -71,7 +71,7 @@ export function RadioDownloadsSection({ onBack }: Props) {
 
   const handleDelete = async (track: Track) => {
     await playerOrchestrator.removeTrackFromQueue(track.id)
-    removeLibraryTracks([track.id])
+    removeLibraryTracks([track.id], { purge: true })
     if (track.localPath) window.libraryAPI.deleteFile(track.localPath).catch(() => {})
   }
 
@@ -81,7 +81,7 @@ export function RadioDownloadsSection({ onBack }: Props) {
       .map((id) => libraryTracks.find((t) => t.id === id)?.localPath)
       .filter((p): p is string => Boolean(p))
     for (const id of ids) await playerOrchestrator.removeTrackFromQueue(id)
-    removeLibraryTracks(ids)
+    removeLibraryTracks(ids, { purge: true })
     clearRadioDownloaded()
     for (const p of paths) window.libraryAPI.deleteFile(p).catch(() => {})
     setConfirmClear(false)

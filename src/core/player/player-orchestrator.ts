@@ -16,6 +16,10 @@ export class PlayerOrchestrator {
   // vs. the app-startup case where the store has a persisted currentTrack but the
   // provider has never had one yet.
   private lastProviderTrackId: string | null = null;
+  // Skip-on-error bookkeeping: the track we already skipped (so one failure
+  // skips once) and how many failed in a row (so an all-broken queue stops).
+  private failedTrackId: string | null = null;
+  private consecutiveFailures = 0;
 
   private constructor() {}
 
@@ -127,7 +131,36 @@ export class PlayerOrchestrator {
     }
 
     await this.tryAutoplayNextOnTrackEnd(previousProviderTrackId, currentTrack, playbackState);
+    await this.trySkipFailedTrack(currentTrack, playbackState);
     this.tryCrossfade(progressMs, durationMs);
+  }
+
+  /** A missing/corrupt file used to leave the queue stuck in "error" — skip to the next track instead. */
+  private async trySkipFailedTrack(currentTrack: Track | null, playbackState: PlaybackState): Promise<void> {
+    if (playbackState !== "error") {
+      if (playbackState === "playing") {
+        this.consecutiveFailures = 0;
+        this.failedTrackId = null;
+      }
+      return;
+    }
+    if (!currentTrack || this.isAutoplayAdvancing || this.failedTrackId === currentTrack.id) return;
+
+    this.failedTrackId = currentTrack.id;
+    this.consecutiveFailures++;
+    const { queue } = useAppStore.getState();
+    if (this.consecutiveFailures >= queue.length) {
+      console.warn("[player] every track in the queue failed to play — stopping");
+      return;
+    }
+
+    console.warn("[player] track failed to play, skipping:", currentTrack.title);
+    this.isAutoplayAdvancing = true;
+    try {
+      await this.next();
+    } finally {
+      this.isAutoplayAdvancing = false;
+    }
   }
 
   private async tryAutoplayNextOnTrackEnd(
@@ -212,9 +245,13 @@ export class PlayerOrchestrator {
     const now = Date.now();
     if (this.crossfadeTriggeredAt !== null && now - this.crossfadeTriggeredAt < crossfadeDurationMs + 1000) return;
 
-    const { queue, currentQueueIndex, repeatMode } = store;
-    const nextIndex = currentQueueIndex + 1;
-    const hasNext = nextIndex < queue.length || (repeatMode === "all" && queue.length > 0);
+    const { queue, currentQueueIndex, repeatMode, shuffleEnabled, shuffleOrder } = store;
+    // Repeat-one replays the same track on natural end — crossfading into next() would skip it
+    if (repeatMode === "one") return;
+    // Same end-of-queue rules as tryAutoplayNextOnTrackEnd
+    const hasNext = shuffleEnabled && queue.length > 1
+      ? shuffleOrder.length > 0 || repeatMode === "all"
+      : currentQueueIndex + 1 < queue.length || (repeatMode === "all" && queue.length > 0);
     if (!hasNext) return;
 
     this.crossfadeTriggeredAt = now;
@@ -243,7 +280,12 @@ export class PlayerOrchestrator {
       await this.setActiveProvider(track.source);
     }
 
-    await this.activeProvider.play(track, options);
+    try {
+      await this.activeProvider.play(track, options);
+    } catch (error) {
+      // The provider is now in "error"; the sync below lets trySkipFailedTrack move on
+      console.error("[player] play failed:", error);
+    }
     await this.syncStoreWithProvider();
   }
 

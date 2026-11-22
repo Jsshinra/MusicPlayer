@@ -32,7 +32,6 @@ function trackMetaToTrack(meta: TrackMeta): Track {
 export function useLocalLibrary(): UseLocalLibraryResult {
   const tracks = useAppStore((state) => state.libraryTracks);
   const appendLibraryTracks = useAppStore((state) => state.appendLibraryTracks);
-  const setLibraryTracks = useAppStore((state) => state.setLibraryTracks);
 
   // Primary import: opens native file dialog, reads metadata in main process
   const pickAndImport = useCallback(async () => {
@@ -116,9 +115,10 @@ export function useLocalLibrary(): UseLocalLibraryResult {
 
   const removeTrackFromLibrary = useCallback(
     async (track: Track) => {
-      const nextTracks = tracks.filter((item) => item.id !== track.id);
-      setLibraryTracks(nextTracks);
+      // Queue first: if it's the current track the orchestrator needs it in the queue to move on
       await playerOrchestrator.removeTrackFromQueue(track.id);
+      // Explicit delete → also drop favorite / play count / radio mark
+      useAppStore.getState().removeLibraryTracks([track.id], { purge: true });
 
       if (track.uri.startsWith("blob:")) URL.revokeObjectURL(track.uri);
       if (track.artworkUrl?.startsWith("blob:")) URL.revokeObjectURL(track.artworkUrl);
@@ -128,7 +128,7 @@ export function useLocalLibrary(): UseLocalLibraryResult {
         window.libraryAPI.deleteFile(track.localPath).catch(() => {})
       }
     },
-    [setLibraryTracks, tracks]
+    []
   );
 
   return {

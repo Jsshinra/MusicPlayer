@@ -74,6 +74,8 @@ export class LocalProvider implements MusicProvider {
     try {
       await this.audio!.play();
     } catch (error) {
+      // A newer play() replaced this source before it started — not a real failure
+      if ((error as DOMException)?.name === "AbortError") return;
       this.playbackState = "error";
       console.error("LocalProvider failed to play:", error);
       throw error;
@@ -95,8 +97,14 @@ export class LocalProvider implements MusicProvider {
     try {
       await incoming.play();
     } catch {
-      // If incoming fails to play, abort crossfade
+      // Incoming couldn't start. The outgoing track's onended was already
+      // cleared above, so restore its handlers (otherwise playback hangs in
+      // "playing" forever) and fall back to a hard switch — if that fails too,
+      // the provider reports "error" and the orchestrator skips the track.
+      incoming.src = "";
+      this.setupEventListeners(outgoing);
       this.isCrossfading = false;
+      await this.play(track);
       return;
     }
 

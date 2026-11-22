@@ -73,7 +73,16 @@ interface AppState {
   setLibraryTracks: (tracks: Track[]) => void;
   appendLibraryTracks: (tracks: Track[]) => void;
   updateLibraryTrack: (id: string, updates: Partial<Track>) => void;
-  removeLibraryTracks: (ids: string[]) => void;
+  /**
+   * Removes tracks from the library, recents and queue. Favorites, play counts
+   * and radio-download marks are only dropped with `purge: true` (the user
+   * explicitly deleted the song) — automatic removals (file missing at startup,
+   * watcher event, music folder change) keep them, like playlists do, so they
+   * come back if the file reappears.
+   */
+  removeLibraryTracks: (ids: string[], options?: { purge?: boolean }) => void;
+  /** Re-points favorites, play counts, playlists and radio marks from old track IDs to new ones. */
+  remapTrackIds: (idMap: Record<string, string>) => void;
   setQueue: (queue: Track[]) => void;
   appendToQueue: (track: Track) => void;
   setShuffleOrder: (order: number[]) => void;
@@ -169,22 +178,45 @@ export const useAppStore = create<AppState>()(
       setPlaybackState: (playbackState) => set({ playbackState }),
       setCurrentTrack: (currentTrack) => set({ currentTrack }),
       setLibraryTracks: (libraryTracks) => set({ libraryTracks }),
-      removeLibraryTracks: (ids) =>
+      removeLibraryTracks: (ids, options) =>
         set((state) => {
           const removed = new Set(ids)
-          const playCounts = { ...state.playCounts }
-          for (const id of ids) delete playCounts[id]
-          return {
+          const base = {
             libraryTracks: state.libraryTracks.filter((t) => !removed.has(t.id)),
             recentTracks:  state.recentTracks.filter((t)  => !removed.has(t.id)),
             queue:         state.queue.filter((t)         => !removed.has(t.id)),
-            favoriteTrackIds:        state.favoriteTrackIds.filter((id) => !removed.has(id)),
-            playCounts,
-            radioSessionTrackIds:    state.radioSessionTrackIds.filter((id) => !removed.has(id)),
-            radioDownloadedTrackIds: state.radioDownloadedTrackIds.filter((id) => !removed.has(id)),
+            radioSessionTrackIds: state.radioSessionTrackIds.filter((id) => !removed.has(id)),
             currentTrack:  state.currentTrack && removed.has(state.currentTrack.id)
               ? null
               : state.currentTrack,
+          }
+          if (!options?.purge) return base
+          const playCounts = { ...state.playCounts }
+          for (const id of ids) delete playCounts[id]
+          return {
+            ...base,
+            favoriteTrackIds:        state.favoriteTrackIds.filter((id) => !removed.has(id)),
+            playCounts,
+            radioDownloadedTrackIds: state.radioDownloadedTrackIds.filter((id) => !removed.has(id)),
+          }
+        }),
+      remapTrackIds: (idMap) =>
+        set((state) => {
+          const remap = (id: string) => idMap[id] ?? id
+          const dedupe = (ids: string[]) => Array.from(new Set(ids.map(remap)))
+          const playCounts: Record<string, number> = {}
+          for (const [id, count] of Object.entries(state.playCounts)) {
+            const target = remap(id)
+            playCounts[target] = (playCounts[target] ?? 0) + count
+          }
+          return {
+            favoriteTrackIds: dedupe(state.favoriteTrackIds),
+            playCounts,
+            // Keep order and intentional duplicates inside a playlist
+            playlists: state.playlists.map((p) => ({ ...p, trackIds: p.trackIds.map(remap) })),
+            radioDownloadedTrackIds: dedupe(state.radioDownloadedTrackIds),
+            radioSessionTrackIds: dedupe(state.radioSessionTrackIds),
+            radioSeedTrackId: state.radioSeedTrackId ? remap(state.radioSeedTrackId) : null,
           }
         }),
       appendLibraryTracks: (tracks) =>

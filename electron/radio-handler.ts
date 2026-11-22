@@ -1,15 +1,19 @@
 import { BrowserWindow } from 'electron'
 import { spawn, ChildProcess } from 'node:child_process'
-import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { getYtdlpPath, getFfmpegPath } from './downloader'
+import { getYtdlpPath, getFfmpegPath, prepareIsolatedDir, moveIsolatedMp3s, removeIsolatedDir } from './downloader'
+
+const RADIO_TMP_DIR = 'radio'
 
 let radioProcess: ChildProcess | null = null
 let isCancelling = false
+// Per-process flag: a cancelled process may close after a new one started
+const cancelledProcs = new WeakSet<ChildProcess>()
 
 export function cancelRadio(): void {
   isCancelling = true
   if (radioProcess) {
+    cancelledProcs.add(radioProcess)
     const pid = radioProcess.pid
     if (pid) {
       if (process.platform === 'win32') {
@@ -94,9 +98,8 @@ export async function downloadRadioTrack(
 
   isCancelling = false
   const url = `https://www.youtube.com/watch?v=${videoId}`
-  const existingMp3s = new Set(
-    readdirSync(outputDir).filter((f) => f.toLowerCase().endsWith('.mp3'))
-  )
+  // Private folder so a concurrent regular download can't pick up this file (and vice versa)
+  const isolatedDir = prepareIsolatedDir(outputDir, RADIO_TMP_DIR)
 
   return new Promise<void>((resolve) => {
     const proc = spawn(getYtdlpPath(), [
@@ -104,7 +107,7 @@ export async function downloadRadioTrack(
       '--no-overwrites', '--embed-metadata', '--embed-thumbnail',
       '--convert-thumbnails', 'jpg',
       '--ffmpeg-location', getFfmpegPath(),
-      '-o', join(outputDir, '%(title)s.%(ext)s'),
+      '-o', join(isolatedDir, '%(title)s.%(ext)s'),
       url,
     ], {
       shell: false,
@@ -114,20 +117,22 @@ export async function downloadRadioTrack(
     radioProcess = proc
 
     proc.on('close', () => {
-      radioProcess = null
-      if (isCancelling) { resolve(); return }
+      if (radioProcess === proc) radioProcess = null
+      if (cancelledProcs.has(proc)) { removeIsolatedDir(isolatedDir); resolve(); return }
 
-      const newMp3s = readdirSync(outputDir)
-        .filter((f) => f.toLowerCase().endsWith('.mp3') && !existingMp3s.has(f))
-
-      for (const fileName of newMp3s) {
-        win.webContents.send('radio:track-ready', { filePath: join(outputDir, fileName), youtubeId: videoId })
+      for (const filePath of moveIsolatedMp3s(isolatedDir, outputDir)) {
+        win.webContents.send('radio:track-ready', { filePath, youtubeId: videoId })
       }
 
       win.webContents.send('radio:download-done')
       resolve()
     })
 
-    proc.on('error', () => { radioProcess = null; win.webContents.send('radio:download-done'); resolve() })
+    proc.on('error', () => {
+      if (radioProcess === proc) radioProcess = null
+      removeIsolatedDir(isolatedDir)
+      win.webContents.send('radio:download-done')
+      resolve()
+    })
   })
 }

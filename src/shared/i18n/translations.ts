@@ -97,6 +97,7 @@ type Translations = {
   save: string
   setAlbum: string
   albumSaved: string
+  albumSaveFailed: string
   albumNamePlaceholder: string
   settingsTitle: string
   voiceSearch: string
@@ -312,6 +313,7 @@ const es: Translations = {
   save: 'Guardar',
   setAlbum: 'Asignar álbum',
   albumSaved: 'Álbum guardado',
+  albumSaveFailed: 'No se pudo guardar el álbum',
   albumNamePlaceholder: 'Nombre del álbum',
   settingsTitle: 'Configuración',
   voiceSearch: 'Búsqueda por voz',
@@ -525,6 +527,7 @@ const en: Translations = {
   save: 'Save',
   setAlbum: 'Set album',
   albumSaved: 'Album saved',
+  albumSaveFailed: 'Could not save the album',
   albumNamePlaceholder: 'Album name',
   settingsTitle: 'Settings',
   voiceSearch: 'Voice search',

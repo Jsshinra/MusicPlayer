@@ -134,7 +134,11 @@ interface SidebarProps {
 export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylistSelect, onCreatePlaylist }: SidebarProps) {
   const t = useTranslation();
   const libraryCount = useAppStore((s) => s.libraryTracks.length);
-  const favoritesCount = useAppStore((s) => s.favoriteTrackIds.length);
+  // Favorites of songs whose file is currently missing are kept but not counted
+  const favoritesCount = useAppStore((s) => {
+    const ids = new Set(s.libraryTracks.map((t) => t.id));
+    return s.favoriteTrackIds.filter((id) => ids.has(id)).length;
+  });
   const playlists = useAppStore((s) => s.playlists);
   const reorderPlaylists = useAppStore((s) => s.reorderPlaylists);
 

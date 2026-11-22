@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage,
 import { autoUpdater } from 'electron-updater'
 import { fileURLToPath } from 'node:url'
 import { extname, join, resolve } from 'node:path'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, watch, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, watch } from 'node:fs'
 import {
   startDownload,
   cancelDownload,
@@ -12,12 +12,16 @@ import {
   searchAlbumTracklist,
   startSpotifyDownload,
   startBatchUrlDownload,
+  updateYtdlp,
+  ytdlpReady,
+  cleanupStaleIsolatedDirs,
 } from './downloader'
 import { startMixDownload, cancelMix } from './mix-handler'
 import { getRadioMixIds, resolveSeedYoutubeId, downloadRadioTrack, cancelRadio } from './radio-handler'
 import { scrapeSpotifyPlaylist } from './spotify-scraper'
 import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir, readYoutubeId, writeAlbumTag, getDominantColor } from './library-handler'
 import { startShareServer, stopShareServer, getShareStatus } from './wifi-share-handler'
+import { getStoreItem, setStoreItem, removeStoreItem, flushStore } from './store-file'
 import {
   initWhisperCache,
   loadWhisper,
@@ -49,34 +53,30 @@ let tray: Tray | null = null
 let isQuitting = false
 let musicDirWatcher: ReturnType<typeof watch> | null = null
 
-// ── Synchronous file-based store ──────────────────────────────────────────────
-// Called lazily so app.getPath('userData') is always ready
-function getStoreFile(): string {
-  return join(app.getPath('userData'), 'app-store.json')
+// Dev runs get their own profile so `npm run dev` never reads or writes the
+// installed app's data. Must run before anything touches userData — the
+// single-instance lock below is also keyed on it.
+if (process.env.VITE_DEV_SERVER_URL) {
+  app.setPath('userData', join(app.getPath('appData'), 'lumen-dev'))
 }
 
-function readStoreSync(): Record<string, string> {
-  try {
-    return JSON.parse(readFileSync(getStoreFile(), 'utf8')) as Record<string, string>
-  } catch {
-    return {}
-  }
-}
-
-function writeStoreSync(data: Record<string, string>): void {
-  try {
-    mkdirSync(app.getPath('userData'), { recursive: true })
-    // Atomic write: write to a temp file then rename over the real one.
-    // rename is atomic on the filesystem, so a crash mid-write can never
-    // leave a truncated/corrupt app-store.json (which would parse as {} and
-    // wipe the persisted store on next launch).
-    const target = getStoreFile()
-    const tmp = `${target}.tmp`
-    writeFileSync(tmp, JSON.stringify(data), 'utf8')
-    renameSync(tmp, target)
-  } catch (err) {
-    console.error('[store] write failed:', err)
-  }
+// Only one Lumen at a time: two instances writing the same store would clobber
+// each other's data. Opening the app again just brings the existing window back.
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (miniWin && !miniWin.isDestroyed()) {
+      miniWin.show()
+      miniWin.focus()
+      return
+    }
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    win.show()
+    win.focus()
+  })
 }
 
 ipcMain.on('shell:open-external', (_event, url: string) => {
@@ -85,20 +85,16 @@ ipcMain.on('shell:open-external', (_event, url: string) => {
 
 // Synchronous IPC — renderer calls sendSync, main sets event.returnValue
 ipcMain.on('store:get', (event, key: string) => {
-  event.returnValue = readStoreSync()[key] ?? null
+  event.returnValue = getStoreItem(key)
 })
 
 ipcMain.on('store:set', (event, key: string, value: string) => {
-  const store = readStoreSync()
-  store[key] = value
-  writeStoreSync(store)
+  setStoreItem(key, value)
   event.returnValue = null
 })
 
 ipcMain.on('store:remove', (event, key: string) => {
-  const store = readStoreSync()
-  delete store[key]
-  writeStoreSync(store)
+  removeStoreItem(key)
   event.returnValue = null
 })
 
@@ -259,9 +255,8 @@ ipcMain.handle('library:pick-music-dir', async (): Promise<{ newDir: string; old
   })
   if (canceled || filePaths.length === 0) return null
   const chosen = filePaths[0]
-  const store = readStoreSync()
-  store['music-dir'] = chosen
-  writeStoreSync(store)
+  setStoreItem('music-dir', chosen)
+  flushStore()
   setCustomMusicDir(chosen)
   restartMusicDirWatcher(chosen)
   return { newDir: chosen, oldDir }
@@ -269,9 +264,8 @@ ipcMain.handle('library:pick-music-dir', async (): Promise<{ newDir: string; old
 
 ipcMain.handle('library:reset-music-dir', (): { newDir: string; oldDir: string } => {
   const oldDir = getMusicAppDir()
-  const store = readStoreSync()
-  delete store['music-dir']
-  writeStoreSync(store)
+  removeStoreItem('music-dir')
+  flushStore()
   setCustomMusicDir(null)
   const newDir = getMusicAppDir()
   restartMusicDirWatcher(newDir)
@@ -325,27 +319,34 @@ ipcMain.handle('whisper:transcribe', async (_e, { audioData, language }: { audio
 
 ipcMain.handle('download:check-deps', () => checkDependencies())
 
-ipcMain.handle('download:search', (_e, { query, count }: { query: string; count: number }) =>
-  searchYoutube(query, count)
-)
+// Every yt-dlp call waits for the startup self-update (ytdlpReady) so it never
+// runs the old binary mid-replace.
+ipcMain.handle('download:search', async (_e, { query, count }: { query: string; count: number }) => {
+  await ytdlpReady()
+  return searchYoutube(query, count)
+})
 
-ipcMain.handle('download:search-playlists', (_e, { query, count }: { query: string; count: number }) =>
-  searchYoutubePlaylists(query, count)
-)
+ipcMain.handle('download:search-playlists', async (_e, { query, count }: { query: string; count: number }) => {
+  await ytdlpReady()
+  return searchYoutubePlaylists(query, count)
+})
 
 ipcMain.handle('download:get-music-dir', () => getMusicAppDir())
 
-ipcMain.handle('download:search-album-tracklist', (_e, { artist, album }: { artist: string; album: string }) =>
-  searchAlbumTracklist(artist, album)
-)
+ipcMain.handle('download:search-album-tracklist', async (_e, { artist, album }: { artist: string; album: string }) => {
+  await ytdlpReady()
+  return searchAlbumTracklist(artist, album)
+})
 
 ipcMain.on('download:start', async (_event, { url, outputDir }: { url: string; outputDir: string }) => {
+  await ytdlpReady()
   if (!win) return
   try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
   await startDownload({ url, outputDir }, win)
 })
 
-ipcMain.on('download:start-batch-urls', (_event, { urls, outputDir }: { urls: string[]; outputDir: string }) => {
+ipcMain.on('download:start-batch-urls', async (_event, { urls, outputDir }: { urls: string[]; outputDir: string }) => {
+  await ytdlpReady()
   if (!win) return
   try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
   startBatchUrlDownload(urls, outputDir, win)
@@ -355,7 +356,8 @@ ipcMain.on('download:cancel', () => cancelDownload())
 
 // ── Mix (YouTube Radio) ───────────────────────────────────────────────────────
 
-ipcMain.on('mix:start', (_e, { videoId, outputDir, knownIds }: { videoId: string; outputDir: string; knownIds: string[] }) => {
+ipcMain.on('mix:start', async (_e, { videoId, outputDir, knownIds }: { videoId: string; outputDir: string; knownIds: string[] }) => {
+  await ytdlpReady()
   if (!win) return
   try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
   void startMixDownload(videoId, outputDir, win, knownIds)
@@ -365,15 +367,18 @@ ipcMain.on('mix:cancel', () => cancelMix())
 
 // ── Radio ─────────────────────────────────────────────────────────────────────
 
-ipcMain.handle('radio:resolve-seed', (_e, { title, artist }: { title: string; artist: string }) =>
-  resolveSeedYoutubeId(title, artist)
-)
+ipcMain.handle('radio:resolve-seed', async (_e, { title, artist }: { title: string; artist: string }) => {
+  await ytdlpReady()
+  return resolveSeedYoutubeId(title, artist)
+})
 
-ipcMain.handle('radio:get-mix-ids', (_e, { seedId }: { seedId: string }) =>
-  getRadioMixIds(seedId)
-)
+ipcMain.handle('radio:get-mix-ids', async (_e, { seedId }: { seedId: string }) => {
+  await ytdlpReady()
+  return getRadioMixIds(seedId)
+})
 
-ipcMain.on('radio:download-track', (_e, { videoId, outputDir }: { videoId: string; outputDir: string }) => {
+ipcMain.on('radio:download-track', async (_e, { videoId, outputDir }: { videoId: string; outputDir: string }) => {
+  await ytdlpReady()
   if (!win) return
   try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
   void downloadRadioTrack(videoId, outputDir, win)
@@ -385,7 +390,8 @@ ipcMain.handle('spotify:scrape-playlist', (_e, url: string) =>
   scrapeSpotifyPlaylist(url)
 )
 
-ipcMain.on('download:start-spotify', (_event, { tracks, outputDir }: { tracks: Array<{ title: string; artist: string }>; outputDir: string }) => {
+ipcMain.on('download:start-spotify', async (_event, { tracks, outputDir }: { tracks: Array<{ title: string; artist: string }>; outputDir: string }) => {
+  await ytdlpReady()
   if (!win) return
   try { mkdirSync(outputDir, { recursive: true }) } catch { /* already exists */ }
   startSpotifyDownload(tracks, outputDir, win)
@@ -466,11 +472,18 @@ ipcMain.on('updater:install', () => {
 // ── App lifecycle ─────────────────────────────────────────────────────────────
 
 app.whenReady().then(() => {
+  // Second instance: it already handed off to the running one and is quitting
+  if (!gotSingleInstanceLock) return
+
   Menu.setApplicationMenu(null)
 
   // Restore custom music dir from store if set
-  const savedMusicDir = readStoreSync()['music-dir']
+  const savedMusicDir = getStoreItem('music-dir')
   if (savedMusicDir) setCustomMusicDir(savedMusicDir)
+
+  // Leftover radio/mix temp folders from a crash, then keep yt-dlp current
+  try { cleanupStaleIsolatedDirs(getMusicAppDir()) } catch { /* music dir unavailable */ }
+  void updateYtdlp()
 
   initWhisperCache(app.getPath('userData'))
 
@@ -497,6 +510,11 @@ app.on('before-quit', () => {
   globalShortcut.unregisterAll()
   tray?.destroy()
   void stopShareServer()
+})
+
+// Last chance to persist debounced store writes (also covers quitAndInstall)
+app.on('will-quit', () => {
+  flushStore()
 })
 
 app.on('window-all-closed', () => {

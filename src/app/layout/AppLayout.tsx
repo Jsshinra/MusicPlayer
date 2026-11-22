@@ -69,11 +69,20 @@ export default function AppLayout() {
 
   const handleDeleteRadioTrack = useCallback(async (track: Track) => {
     await playerOrchestrator.removeTrackFromQueue(track.id)
-    removeLibraryTracks([track.id])
+    removeLibraryTracks([track.id], { purge: true })
     if (track.localPath) window.libraryAPI.deleteFile(track.localPath).catch(() => {})
   }, [removeLibraryTracks])
 
-  const scanAndImportDir = async () => {
+  // Scans are serialized: startup, the library view and a folder change can all
+  // trigger one, and running them in parallel imported the same files twice.
+  const scanQueueRef = useRef<Promise<void>>(Promise.resolve())
+  const scanAndImportDir = (): Promise<void> => {
+    const run = scanQueueRef.current.then(runScanAndImport, runScanAndImport)
+    scanQueueRef.current = run.catch(() => {})
+    return run
+  }
+
+  const runScanAndImport = async () => {
     const allPaths = await window.libraryAPI.scanMusicDir()
     const knownPaths = new Set(
       useAppStore.getState().libraryTracks.map((t) => t.localPath).filter(Boolean)
@@ -100,17 +109,28 @@ export default function AppLayout() {
     if (newTracks.length > 0) appendLibraryTracks(newTracks)
   }
 
-  const handleMusicDirChange = (oldDir: string, newDir: string) => {
+  const handleMusicDirChange = async (oldDir: string, newDir: string) => {
     if (oldDir === newDir) return
-    // Remove tracks that lived in the old music dir
     const norm = (p: string) => p.replace(/\\/g, '/').toLowerCase()
-    const oldDirNorm = norm(oldDir)
-    const idsToRemove = useAppStore.getState().libraryTracks
-      .filter((t) => t.localPath && norm(t.localPath).startsWith(oldDirNorm + '/'))
-      .map((t) => t.id)
-    if (idsToRemove.length > 0) removeLibraryTracks(idsToRemove)
-    // Scan new dir and import
-    void scanAndImportDir()
+    const fileName = (p: string) => norm(p).split('/').pop() ?? ''
+    const inDir = (p: string | undefined, dir: string) => Boolean(p && norm(p).startsWith(norm(dir) + '/'))
+
+    // Track IDs are path-based, so changing folders changes every ID. Remember
+    // the old ID per file name so favorites / playlists / play counts follow the
+    // songs into the new folder instead of pointing at nothing.
+    const oldTracks = useAppStore.getState().libraryTracks.filter((t) => inDir(t.localPath, oldDir))
+    const oldIdByName = new Map(oldTracks.map((t) => [fileName(t.localPath!), t.id]))
+    if (oldTracks.length > 0) removeLibraryTracks(oldTracks.map((t) => t.id))
+
+    await scanAndImportDir()
+
+    const idMap: Record<string, string> = {}
+    for (const t of useAppStore.getState().libraryTracks) {
+      if (!inDir(t.localPath, newDir)) continue
+      const oldId = oldIdByName.get(fileName(t.localPath!))
+      if (oldId && oldId !== t.id) idMap[oldId] = t.id
+    }
+    if (Object.keys(idMap).length > 0) useAppStore.getState().remapTrackIds(idMap)
   };
 
   const handlePlaylistSelect = (id: string) => {

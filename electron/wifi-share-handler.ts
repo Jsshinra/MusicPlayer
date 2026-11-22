@@ -1,10 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { createReadStream, existsSync, statSync, readFileSync } from 'node:fs'
-import { extname, join } from 'node:path'
+import { createReadStream, existsSync, statSync } from 'node:fs'
+import { extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { networkInterfaces } from 'node:os'
 import crypto from 'node:crypto'
-import { app } from 'electron'
+import { getStoreItem } from './store-file'
 
 /**
  * Tiny HTTP server that exposes the user's library over the LAN so the
@@ -100,15 +100,10 @@ function stopIdleWatcher(): void {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-function getStoreFile(): string {
-  return join(app.getPath('userData'), 'app-store.json')
-}
-
 function readPersistedState(): { libraryTracks: LibraryTrack[]; playlists: Playlist[] } {
   try {
-    const raw = readFileSync(getStoreFile(), 'utf8')
-    const store = JSON.parse(raw) as Record<string, string>
-    const blob = store['music-player-store']
+    // Read from the in-memory store (not the file) — disk writes are debounced
+    const blob = getStoreItem('music-player-store')
     if (!blob) return { libraryTracks: [], playlists: [] }
     const parsed = JSON.parse(blob) as { state?: { libraryTracks?: LibraryTrack[]; playlists?: Playlist[] } }
     return {
@@ -134,7 +129,7 @@ function resolveLocalPath(localPath: string | undefined): string | null {
 
 // Interface names created by VMs, containers, VPNs and other virtual stacks.
 // Their IPs are NOT reachable from a phone on the WiFi, so they must never win.
-const VIRTUAL_IFACE = /(vEthernet|WSL|Hyper-V|VirtualBox|VMware|VMnet|Loopback|Default Switch|TAP|Tailscale|ZeroTier|Hamachi|Bluetooth)/i
+const VIRTUAL_IFACE = /(vEthernet|WSL|Hyper-V|VirtualBox|VMware|VMnet|Loopback|Default Switch|TAP|Tailscale|ZeroTier|Hamachi|Radmin|Bluetooth)/i
 
 function isPrivateIPv4(ip: string): boolean {
   return (
