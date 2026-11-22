@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage,
 import { autoUpdater } from 'electron-updater'
 import { fileURLToPath } from 'node:url'
 import { extname, isAbsolute, join, relative, resolve } from 'node:path'
-import { existsSync, mkdirSync, readdirSync, rmSync, watch } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, watch } from 'node:fs'
 import {
   startDownload,
   cancelDownload,
@@ -20,7 +20,8 @@ import { startMixDownload, cancelMix } from './mix-handler'
 import { getRadioMixIds, resolveSeedYoutubeId, downloadRadioTrack, cancelRadio } from './radio-handler'
 import { scrapeSpotifyPlaylist } from './spotify-scraper'
 import { pickAndImportFiles, importFromPath, pickAndSavePlaylistCover, getMusicAppDir, setCustomMusicDir, readYoutubeId, writeAlbumTag, getDominantColor } from './library-handler'
-import { startShareServer, stopShareServer, getShareStatus } from './wifi-share-handler'
+import { startShareServer, stopShareServer, getShareStatus, setSyncHandler, type SyncHandler } from './wifi-share-handler'
+import { getLyrics, type LyricsRequest } from './lyrics-handler'
 import { getStoreItem, setStoreItem, removeStoreItem, flushStore } from './store-file'
 import {
   initWhisperCache,
@@ -279,6 +280,18 @@ ipcMain.handle('library:read-youtube-id', (_e, filePath: string) => readYoutubeI
 ipcMain.handle('library:check-paths', (_e, paths: string[]): string[] =>
   paths.filter((p) => !existsSync(p))
 )
+// Creation time per path (falls back to modification time) — used as "date added"
+// for tracks imported before the app recorded it.
+ipcMain.handle('library:get-file-times', (_e, paths: string[]): Record<string, number> => {
+  const times: Record<string, number> = {}
+  for (const p of paths) {
+    try {
+      const st = statSync(p)
+      times[p] = st.birthtimeMs > 0 ? st.birthtimeMs : st.mtimeMs
+    } catch { /* missing file — skip */ }
+  }
+  return times
+})
 ipcMain.handle('library:scan-music-dir', (): string[] => {
   const AUDIO_EXTS = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.flac', '.aac', '.webm'])
   const dir = getMusicAppDir()
@@ -298,6 +311,15 @@ ipcMain.handle('library:get-dominant-color', (_e, artworkUrl: string): string | 
 })
 ipcMain.handle('playlist:pick-cover', () => pickAndSavePlaylistCover())
 
+ipcMain.handle('lyrics:get', async (_e, req: LyricsRequest) => {
+  try {
+    return { ok: true, result: await getLyrics(req) }
+  } catch (err) {
+    console.warn('[lyrics] lookup failed:', err)
+    return { ok: false }
+  }
+})
+
 // ── WiFi share ──────────────────────────────────────────────────────────────
 ipcMain.handle('wifi-share:start', async () => {
   return await startShareServer()
@@ -306,6 +328,34 @@ ipcMain.handle('wifi-share:stop', async () => {
   await stopShareServer()
 })
 ipcMain.handle('wifi-share:status', () => getShareStatus())
+
+// WiFi sync: the phone's payload is merged by the renderer (it owns the store).
+// Each request gets an id; the renderer answers on 'sync:merge-response'.
+const SYNC_TIMEOUT_MS = 15_000
+const pendingSyncs = new Map<number, { resolve: (v: Awaited<ReturnType<SyncHandler>>) => void; reject: (e: Error) => void }>()
+let nextSyncId = 1
+
+ipcMain.on('sync:merge-response', (_e, { requestId, result, error }: { requestId: number; result?: Awaited<ReturnType<SyncHandler>>; error?: string }) => {
+  const pending = pendingSyncs.get(requestId)
+  if (!pending) return
+  pendingSyncs.delete(requestId)
+  if (error || !result) pending.reject(new Error(error ?? 'Empty sync result'))
+  else pending.resolve(result)
+})
+
+setSyncHandler((payload) => new Promise((resolve, reject) => {
+  if (!win || win.isDestroyed()) { reject(new Error('Window not available')); return }
+  const requestId = nextSyncId++
+  const timer = setTimeout(() => {
+    pendingSyncs.delete(requestId)
+    reject(new Error('Sync timed out'))
+  }, SYNC_TIMEOUT_MS)
+  pendingSyncs.set(requestId, {
+    resolve: (v) => { clearTimeout(timer); resolve(v) },
+    reject: (e) => { clearTimeout(timer); reject(e) },
+  })
+  win.webContents.send('sync:merge-request', { requestId, payload })
+}))
 
 ipcMain.handle('whisper:is-loaded', () => isWhisperLoaded())
 

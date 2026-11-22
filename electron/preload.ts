@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('libraryAPI', {
   writeAlbumTag: (filePath: string, album: string): Promise<void> => ipcRenderer.invoke('library:write-album-tag', filePath, album),
   readYoutubeId: (filePath: string): Promise<string | undefined> => ipcRenderer.invoke('library:read-youtube-id', filePath),
   checkPaths: (paths: string[]): Promise<string[]> => ipcRenderer.invoke('library:check-paths', paths),
+  getFileTimes: (paths: string[]): Promise<Record<string, number>> => ipcRenderer.invoke('library:get-file-times', paths),
   deleteFile: (filePath: string): Promise<void> => ipcRenderer.invoke('library:delete-file', filePath),
   scanMusicDir: (): Promise<string[]> => ipcRenderer.invoke('library:scan-music-dir'),
   getMusicDir: (): Promise<string> => ipcRenderer.invoke('library:get-music-dir'),
@@ -83,6 +84,27 @@ contextBridge.exposeInMainWorld('mediaAPI', {
 // Playlist API
 contextBridge.exposeInMainWorld('playlistAPI', {
   pickCover: (): Promise<string | null> => ipcRenderer.invoke('playlist:pick-cover'),
+})
+
+// WiFi sync — main forwards the phone's payload; the renderer merges it into the store
+contextBridge.exposeInMainWorld('syncAPI', {
+  onMergeRequest: (handler: (payload: unknown) => unknown | Promise<unknown>): (() => void) => {
+    const listener = async (_e: Electron.IpcRendererEvent, { requestId, payload }: { requestId: number; payload: unknown }) => {
+      try {
+        ipcRenderer.send('sync:merge-response', { requestId, result: await handler(payload) })
+      } catch (err) {
+        ipcRenderer.send('sync:merge-response', { requestId, error: (err as Error).message })
+      }
+    }
+    ipcRenderer.on('sync:merge-request', listener)
+    return () => { ipcRenderer.removeListener('sync:merge-request', listener) }
+  },
+})
+
+// Lyrics (LRCLIB) — fetched and cached in the main process
+contextBridge.exposeInMainWorld('lyricsAPI', {
+  get: (req: { title: string; artist: string; album?: string; durationMs: number }) =>
+    ipcRenderer.invoke('lyrics:get', req),
 })
 
 // WiFi share API — spins up a tiny HTTP server on the LAN so the mobile

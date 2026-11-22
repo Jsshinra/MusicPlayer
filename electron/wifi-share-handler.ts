@@ -38,6 +38,7 @@ interface Playlist {
   trackIds: string[]
   coverPath?: string
   createdAt?: number
+  updatedAt?: number
 }
 
 export interface ShareManifest {
@@ -58,8 +59,47 @@ export interface ShareManifest {
     name: string
     trackIds: string[]
     createdAt?: number
+    updatedAt?: number
     hasCover: boolean
   }>
+}
+
+/**
+ * Merges the phone's sync payload into the desktop store and returns the merged
+ * state. The store lives in the renderer, so main.ts provides this (it forwards
+ * the payload to the window and waits for the answer).
+ */
+export type SyncHandler = (payload: unknown) => Promise<{
+  playlists: Array<{ id: string; name: string; trackIds: string[]; createdAt: number; updatedAt: number; coverPath?: string }>
+  [key: string]: unknown
+}>
+
+let syncHandler: SyncHandler | null = null
+
+export function setSyncHandler(handler: SyncHandler): void {
+  syncHandler = handler
+}
+
+const MAX_SYNC_BODY_BYTES = 5 * 1024 * 1024
+
+function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = []
+    let size = 0
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size > MAX_SYNC_BODY_BYTES) {
+        reject(new Error('Body too large'))
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => {
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))) } catch (err) { reject(err) }
+    })
+    req.on('error', reject)
+  })
 }
 
 export interface ShareSession {
@@ -241,6 +281,7 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
   // Permissive CORS so the mobile WebView can fetch directly.
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Headers', 'Range, Content-Type')
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
   res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges')
 
   if (req.method === 'OPTIONS') {
@@ -297,10 +338,33 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
         name: p.name,
         trackIds: p.trackIds,
         createdAt: p.createdAt,
+        updatedAt: p.updatedAt,
         hasCover: Boolean(p.coverPath && resolveLocalPath(p.coverPath)),
       })),
     }
     sendJSON(res, 200, manifest)
+    return
+  }
+
+  // POST /api/sync — two-way sync of favorites, playlists and play counts
+  if (path === '/api/sync' && req.method === 'POST') {
+    if (!syncHandler) { res.writeHead(503); res.end('Sync unavailable'); return }
+    const handler = syncHandler
+    readJsonBody(req)
+      .then((payload) => handler(payload))
+      .then((merged) => {
+        sendJSON(res, 200, {
+          ...merged,
+          playlists: merged.playlists.map(({ coverPath, ...p }) => {
+            const local = resolveLocalPath(coverPath)
+            return { ...p, hasCover: Boolean(local && existsSync(local)) }
+          }),
+        })
+      })
+      .catch((err: Error) => {
+        console.warn('[wifi-share] sync failed:', err.message)
+        if (!res.headersSent) sendJSON(res, 400, { error: err.message })
+      })
     return
   }
 

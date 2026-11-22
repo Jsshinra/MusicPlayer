@@ -135,6 +135,8 @@ interface Window {
     writeAlbumTag(filePath: string, album: string): Promise<void>
     readYoutubeId(filePath: string): Promise<string | undefined>
     checkPaths(paths: string[]): Promise<string[]>
+    /** Creation time (ms) per path, for tracks without a recorded "date added". */
+    getFileTimes(paths: string[]): Promise<Record<string, number>>
     deleteFile(filePath: string): Promise<void>
     scanMusicDir(): Promise<string[]>
     getMusicDir(): Promise<string>
@@ -146,6 +148,17 @@ interface Window {
   }
   playlistAPI: {
     pickCover(): Promise<string | null>
+  }
+  syncAPI: {
+    /** Registers the merge for phone sync requests; returns an unsubscribe function. */
+    onMergeRequest(handler: (payload: unknown) => unknown | Promise<unknown>): () => void
+  }
+  lyricsAPI: {
+    /** ok:false = network error (worth retrying); result:null = no lyrics for this song. */
+    get(req: { title: string; artist: string; album?: string; durationMs: number }): Promise<
+      | { ok: true; result: { synced: string | null; plain: string | null; instrumental: boolean } | null }
+      | { ok: false }
+    >
   }
   wifiShareAPI: {
     start(): Promise<{ port: number; token: string; startedAt: number; host: string | null }>

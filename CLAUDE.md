@@ -154,6 +154,17 @@ Currently only `local` provider is implemented (uses `HTMLAudioElement`).
 - **userData path**: changes with app `name` in package.json. Changing it loses existing user data — copy `AppData/Roaming/[old-name]/` to `AppData/Roaming/[new-name]/` to migrate.
 - **Store key** (`music-player-store` in useAppStore.ts) is independent of the app name — don't change it or users lose their data.
 
+## Smart playlists, duplicates, lyrics
+- **Smart playlists** (`src/features/smart-playlists/`): "Más escuchadas", "Agregadas recientemente", "Hace tiempo que no escuchás" are computed from `playCounts`, `trackAddedAt` and `lastPlayedAt` — nothing is stored per playlist. `trackAddedAt` is set in `appendLibraryTracks` and backfilled at startup from file creation time (`library:get-file-times`).
+- **Duplicates** (`src/features/library/model/find-duplicates.ts` + `DuplicatesView`): same core title (part after "Artist - "), duration within 2.5s, and a likely-same artist (an artist word appears in the other's title/artist — YouTube uploads carry the uploader as artist). "Keep this one" remaps favorites/plays/playlists to the kept copy (`remapTrackIds(..., { dedupePlaylists: true })`) BEFORE deleting the others. "Not duplicates" is persisted in `dismissedDuplicateKeys`.
+- **Lyrics** (`electron/lyrics-handler.ts`, `src/features/lyrics/`): LRCLIB (free, no key). Tries "Artist - Song" split first, exact `/api/get` with duration, then `/api/search`. Cached on disk in `userData/lyrics-cache/` (not-found retried after 3 days; network errors not cached). Toggle "Letra" in Now Playing; click a line to seek.
+
+## WiFi two-way sync (desktop ⇄ mobile)
+- Phone POSTs `/api/sync` (token-auth) with favorites, playlists, tombstones and play-count deltas; main forwards it to the renderer (`sync:merge-request` / `sync:merge-response`, 15s timeout), which merges with `mergeSync` (`src/features/sync/merge-sync.ts`) and returns the merged state.
+- Conflict rules: favorites → latest mark/unmark wins (`favoriteUpdatedAt`); playlists → latest `updatedAt` wins, `deletedPlaylists` tombstones (pruned after 180 days) stop deleted ones coming back; play counts → phone sends only plays since the last sync, desktop adds them.
+- Every playlist mutation must bump `updatedAt` (store actions and `remapTrackIds` do) or the phone's older copy will win the next sync.
+- The protocol types exist in BOTH repos (`src/features/sync/sync-protocol.ts` here, `src/features/wifi-import/sync-protocol.ts` in MusicPlayer Mobile) — change them together. Playlist covers are not synced phone → desktop.
+
 ## Known quirks / decisions to remember
 - **No `--restrict-filenames`** in yt-dlp — removing it was intentional to allow Unicode titles. If re-added, the filename-based download detection still works (dir diff approach is encoding-agnostic).
 - **Dir diff for download detection** — do NOT go back to parsing `[ExtractAudio] Destination:` from stdout. On Windows, stdout encoding of yt-dlp can corrupt Unicode filenames even with PYTHONIOENCODING set, because the Windows console layer interferes.

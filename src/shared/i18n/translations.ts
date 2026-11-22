@@ -80,6 +80,28 @@ type Translations = {
   clear: string
   playlist: string
   playAll: string
+  smartPlaylists: string
+  smartMostPlayed: string
+  smartMostPlayedDesc: string
+  smartRecentlyAdded: string
+  smartRecentlyAddedDesc: string
+  smartForgotten: string
+  smartForgottenDesc: string
+  smartEmpty: string
+  duplicatesTitle: string
+  duplicatesDesc: string
+  duplicatesNone: string
+  duplicatesKeep: string
+  duplicatesNotDuplicates: string
+  duplicatesConfirm: (n: number) => string
+  duplicatesDelete: string
+  duplicatesMerged: (title: string) => string
+  playsCount: (n: number) => string
+  inPlaylistsCount: (n: number) => string
+  lyrics: string
+  lyricsLoading: string
+  lyricsNotFound: string
+  lyricsSource: string
   deletePlaylist: string
   deletePlaylistConfirm: (name: string) => string
   noSongsInPlaylist: string
@@ -296,6 +318,28 @@ const es: Translations = {
   clear: 'Limpiar',
   playlist: 'Playlist',
   playAll: 'Reproducir todo',
+  smartPlaylists: 'Automáticas',
+  smartMostPlayed: 'Más escuchadas',
+  smartMostPlayedDesc: 'Tus 50 canciones con más reproducciones',
+  smartRecentlyAdded: 'Agregadas recientemente',
+  smartRecentlyAddedDesc: 'Las últimas 50 canciones que sumaste',
+  smartForgotten: 'Hace tiempo que no escuchás',
+  smartForgottenDesc: 'Canciones que escuchabas y no suenan hace más de 30 días',
+  smartEmpty: 'Todavía no hay canciones acá',
+  duplicatesTitle: 'Duplicados',
+  duplicatesDesc: 'Canciones que parecen repetidas. Elegí cuál conservar: las otras copias se borran del disco y sus favoritos, reproducciones y playlists pasan a la que conservás.',
+  duplicatesNone: 'No se encontraron duplicados',
+  duplicatesKeep: 'Conservar esta',
+  duplicatesNotDuplicates: 'No son duplicados',
+  duplicatesConfirm: (n) => `¿Borrar ${n} ${n === 1 ? 'copia' : 'copias'} del disco?`,
+  duplicatesDelete: 'Borrar',
+  duplicatesMerged: (title) => `Se conservó "${title}"`,
+  playsCount: (n) => `${n} ${n === 1 ? 'reproducción' : 'reproducciones'}`,
+  inPlaylistsCount: (n) => `en ${n} ${n === 1 ? 'playlist' : 'playlists'}`,
+  lyrics: 'Letra',
+  lyricsLoading: 'Buscando letra…',
+  lyricsNotFound: 'No se encontró la letra',
+  lyricsSource: 'Letras de LRCLIB',
   deletePlaylist: 'Eliminar playlist',
   deletePlaylistConfirm: (name) => `¿Eliminar "${name}"? Esta acción no se puede deshacer.`,
   noSongsInPlaylist: 'No hay canciones en esta playlist',
@@ -510,6 +554,28 @@ const en: Translations = {
   clear: 'Clear',
   playlist: 'Playlist',
   playAll: 'Play all',
+  smartPlaylists: 'Smart',
+  smartMostPlayed: 'Most played',
+  smartMostPlayedDesc: 'Your 50 most played songs',
+  smartRecentlyAdded: 'Recently added',
+  smartRecentlyAddedDesc: 'The last 50 songs you added',
+  smartForgotten: "Haven't heard in a while",
+  smartForgottenDesc: "Songs you used to play that haven't played in over 30 days",
+  smartEmpty: 'No songs here yet',
+  duplicatesTitle: 'Duplicates',
+  duplicatesDesc: 'Songs that look repeated. Pick the one to keep: the other copies are deleted from disk and their favorites, plays and playlists move to the one you keep.',
+  duplicatesNone: 'No duplicates found',
+  duplicatesKeep: 'Keep this one',
+  duplicatesNotDuplicates: 'Not duplicates',
+  duplicatesConfirm: (n) => `Delete ${n} ${n === 1 ? 'copy' : 'copies'} from disk?`,
+  duplicatesDelete: 'Delete',
+  duplicatesMerged: (title) => `Kept "${title}"`,
+  playsCount: (n) => `${n} ${n === 1 ? 'play' : 'plays'}`,
+  inPlaylistsCount: (n) => `in ${n} ${n === 1 ? 'playlist' : 'playlists'}`,
+  lyrics: 'Lyrics',
+  lyricsLoading: 'Looking for lyrics…',
+  lyricsNotFound: 'Lyrics not found',
+  lyricsSource: 'Lyrics from LRCLIB',
   deletePlaylist: 'Delete playlist',
   deletePlaylistConfirm: (name) => `Delete "${name}"? This action cannot be undone.`,
   noSongsInPlaylist: 'No songs in this playlist',

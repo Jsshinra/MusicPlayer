@@ -6,6 +6,13 @@ import type { Language } from "../../shared/i18n/translations";
  
 const MAX_RECENT_TRACKS = 20;
 
+/** Deletion records older than this are dropped — a phone offline that long re-adding a playlist is acceptable. */
+const TOMBSTONE_TTL_MS = 180 * 24 * 60 * 60 * 1000;
+function pruneTombstones(tombstones: Record<string, number>): Record<string, number> {
+  const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+  return Object.fromEntries(Object.entries(tombstones).filter(([, at]) => at >= cutoff));
+}
+
 /** Caches fn's result per input reference, so unchanged arrays map to the same output object. */
 function memoByRef<A, R>(fn: (input: A) => R): (input: A) => R {
   let lastInput: A | undefined;
@@ -101,6 +108,16 @@ interface AppState {
   favoriteTrackIds: string[];
   /** Play count per track ID — how many times each track has started playing. */
   playCounts: Record<string, number>;
+  /** When each track was added to the library (ms). Backfilled from file dates for older tracks. */
+  trackAddedAt: Record<string, number>;
+  /** When each track last started playing (ms). */
+  lastPlayedAt: Record<string, number>;
+  /** Duplicate groups the user marked as "not duplicates" (key = sorted track IDs). */
+  dismissedDuplicateKeys: string[];
+  /** When each favorite was last marked/unmarked (ms) — decides conflicts in the WiFi sync. */
+  favoriteUpdatedAt: Record<string, number>;
+  /** Deleted playlist IDs → when (ms), so the phone's copy doesn't bring them back on sync. */
+  deletedPlaylists: Record<string, number>;
   voiceSearchEnabled: boolean;
   voiceSearchKey: string;
   voiceSearchLang: string;
@@ -141,7 +158,7 @@ interface AppState {
    */
   removeLibraryTracks: (ids: string[], options?: { purge?: boolean }) => void;
   /** Re-points favorites, play counts, playlists and radio marks from old track IDs to new ones. */
-  remapTrackIds: (idMap: Record<string, string>) => void;
+  remapTrackIds: (idMap: Record<string, string>, options?: { dedupePlaylists?: boolean }) => void;
   setQueue: (queue: Track[]) => void;
   appendToQueue: (track: Track) => void;
   setShuffleOrder: (order: number[]) => void;
@@ -158,6 +175,11 @@ interface AppState {
   setRepeatMode: (mode: RepeatMode) => void;
   toggleFavorite: (id: string) => void;
   incrementPlayCount: (id: string) => void;
+  /** Fills trackAddedAt for tracks that don't have it yet (never overwrites). */
+  backfillTrackAddedAt: (times: Record<string, number>) => void;
+  dismissDuplicateGroup: (key: string) => void;
+  /** Writes the result of merging the phone's state (see features/sync/merge-sync.ts). */
+  applySyncState: (next: Pick<AppState, 'favoriteTrackIds' | 'favoriteUpdatedAt' | 'playlists' | 'deletedPlaylists' | 'playCounts' | 'lastPlayedAt'>) => void;
   createPlaylist: (name: string, trackIds: string[], coverPath?: string, id?: string) => void;
   appendTrackToPlaylist: (playlistId: string, trackId: string) => void;
   updatePlaylist: (id: string, updates: Partial<Pick<Playlist, 'name' | 'trackIds' | 'coverPath'>>) => void;
@@ -211,6 +233,11 @@ export const useAppStore = create<AppState>()(
       playlists: [],
       favoriteTrackIds: [],
       playCounts: {},
+      trackAddedAt: {},
+      lastPlayedAt: {},
+      dismissedDuplicateKeys: [],
+      favoriteUpdatedAt: {},
+      deletedPlaylists: {},
       voiceSearchEnabled: false,
       voiceSearchKey: 'v',
       voiceSearchLang: 'es-ES',
@@ -251,15 +278,23 @@ export const useAppStore = create<AppState>()(
           }
           if (!options?.purge) return base
           const playCounts = { ...state.playCounts }
-          for (const id of ids) delete playCounts[id]
+          const trackAddedAt = { ...state.trackAddedAt }
+          const lastPlayedAt = { ...state.lastPlayedAt }
+          for (const id of ids) {
+            delete playCounts[id]
+            delete trackAddedAt[id]
+            delete lastPlayedAt[id]
+          }
           return {
             ...base,
             favoriteTrackIds:        state.favoriteTrackIds.filter((id) => !removed.has(id)),
             playCounts,
+            trackAddedAt,
+            lastPlayedAt,
             radioDownloadedTrackIds: state.radioDownloadedTrackIds.filter((id) => !removed.has(id)),
           }
         }),
-      remapTrackIds: (idMap) =>
+      remapTrackIds: (idMap, options) =>
         set((state) => {
           const remap = (id: string) => idMap[id] ?? id
           const dedupe = (ids: string[]) => Array.from(new Set(ids.map(remap)))
@@ -268,11 +303,41 @@ export const useAppStore = create<AppState>()(
             const target = remap(id)
             playCounts[target] = (playCounts[target] ?? 0) + count
           }
+          // Timestamps: keep the earliest "added" and the latest "played"
+          const mergeTimes = (times: Record<string, number>, pick: (a: number, b: number) => number) => {
+            const out: Record<string, number> = {}
+            for (const [id, ts] of Object.entries(times)) {
+              const target = remap(id)
+              out[target] = out[target] === undefined ? ts : pick(out[target], ts)
+            }
+            return out
+          }
           return {
             favoriteTrackIds: dedupe(state.favoriteTrackIds),
             playCounts,
-            // Keep order and intentional duplicates inside a playlist
-            playlists: state.playlists.map((p) => ({ ...p, trackIds: p.trackIds.map(remap) })),
+            trackAddedAt: mergeTimes(state.trackAddedAt, Math.min),
+            lastPlayedAt: mergeTimes(state.lastPlayedAt, Math.max),
+            favoriteUpdatedAt: mergeTimes(state.favoriteUpdatedAt, Math.max),
+            // Keep order and intentional duplicates inside a playlist — unless two
+            // different tracks are being merged into one (duplicates cleanup)
+            playlists: state.playlists.map((p) => {
+              const mapped = p.trackIds.map(remap)
+              if (mapped.every((id, i) => id === p.trackIds[i]) && !options?.dedupePlaylists) return p
+              // Changed playlists get a new updatedAt so the sync doesn't restore the old IDs from the phone
+              if (!options?.dedupePlaylists) return { ...p, trackIds: mapped, updatedAt: Date.now() }
+              const targets = new Set(Object.values(idMap))
+              const seen = new Set<string>()
+              return {
+                ...p,
+                updatedAt: Date.now(),
+                trackIds: mapped.filter((id) => {
+                  if (!targets.has(id)) return true
+                  if (seen.has(id)) return false
+                  seen.add(id)
+                  return true
+                }),
+              }
+            }),
             radioDownloadedTrackIds: dedupe(state.radioDownloadedTrackIds),
             radioSessionTrackIds: dedupe(state.radioSessionTrackIds),
             radioSeedTrackId: state.radioSeedTrackId ? remap(state.radioSeedTrackId) : null,
@@ -289,7 +354,11 @@ export const useAppStore = create<AppState>()(
               !existingIds.has(t.id) &&
               (!t.localPath || !existingPaths.has(t.localPath))
           );
-          return { libraryTracks: [...state.libraryTracks, ...newTracks] };
+          if (newTracks.length === 0) return {};
+          const now = Date.now();
+          const trackAddedAt = { ...state.trackAddedAt };
+          for (const t of newTracks) trackAddedAt[t.id] ??= now;
+          return { libraryTracks: [...state.libraryTracks, ...newTracks], trackAddedAt };
         }),
       updateLibraryTrack: (id, updates) =>
         set((state) => ({
@@ -350,35 +419,54 @@ export const useAppStore = create<AppState>()(
           favoriteTrackIds: state.favoriteTrackIds.includes(id)
             ? state.favoriteTrackIds.filter((fid) => fid !== id)
             : [...state.favoriteTrackIds, id],
+          favoriteUpdatedAt: { ...state.favoriteUpdatedAt, [id]: Date.now() },
         })),
 
       incrementPlayCount: (id) =>
         set((state) => ({
           playCounts: { ...state.playCounts, [id]: (state.playCounts[id] ?? 0) + 1 },
+          lastPlayedAt: { ...state.lastPlayedAt, [id]: Date.now() },
         })),
+
+      backfillTrackAddedAt: (times) =>
+        set((state) => {
+          const missing = Object.entries(times).filter(([id]) => state.trackAddedAt[id] === undefined);
+          if (missing.length === 0) return {};
+          return { trackAddedAt: { ...state.trackAddedAt, ...Object.fromEntries(missing) } };
+        }),
+
+      dismissDuplicateGroup: (key) =>
+        set((state) => (state.dismissedDuplicateKeys.includes(key)
+          ? {}
+          : { dismissedDuplicateKeys: [...state.dismissedDuplicateKeys, key] })),
 
       createPlaylist: (name, trackIds, coverPath, id) =>
         set((state) => ({
           playlists: [
             ...state.playlists,
-            { id: id ?? crypto.randomUUID(), name, trackIds, coverPath, createdAt: Date.now() },
+            { id: id ?? crypto.randomUUID(), name, trackIds, coverPath, createdAt: Date.now(), updatedAt: Date.now() },
           ],
         })),
 
       appendTrackToPlaylist: (playlistId, trackId) =>
         set((state) => ({
           playlists: state.playlists.map((p) =>
-            p.id === playlistId ? { ...p, trackIds: [...p.trackIds, trackId] } : p
+            p.id === playlistId ? { ...p, trackIds: [...p.trackIds, trackId], updatedAt: Date.now() } : p
           ),
         })),
 
       updatePlaylist: (id, updates) =>
         set((state) => ({
-          playlists: state.playlists.map((p) => (p.id === id ? { ...p, ...updates } : p)),
+          playlists: state.playlists.map((p) => (p.id === id ? { ...p, ...updates, updatedAt: Date.now() } : p)),
         })),
 
       deletePlaylist: (id) =>
-        set((state) => ({ playlists: state.playlists.filter((p) => p.id !== id) })),
+        set((state) => ({
+          playlists: state.playlists.filter((p) => p.id !== id),
+          deletedPlaylists: pruneTombstones({ ...state.deletedPlaylists, [id]: Date.now() }),
+        })),
+
+      applySyncState: (next) => set(next),
 
       setVoiceSearchEnabled: (voiceSearchEnabled) => set({ voiceSearchEnabled }),
       setVoiceSearchKey: (voiceSearchKey) => set({ voiceSearchKey }),
@@ -437,6 +525,11 @@ export const useAppStore = create<AppState>()(
           playlists: state.playlists,
           favoriteTrackIds: state.favoriteTrackIds,
           playCounts: state.playCounts,
+          trackAddedAt: state.trackAddedAt,
+          lastPlayedAt: state.lastPlayedAt,
+          dismissedDuplicateKeys: state.dismissedDuplicateKeys,
+          favoriteUpdatedAt: state.favoriteUpdatedAt,
+          deletedPlaylists: state.deletedPlaylists,
           voiceSearchEnabled: state.voiceSearchEnabled,
           voiceSearchKey: state.voiceSearchKey,
           voiceSearchLang: state.voiceSearchLang,

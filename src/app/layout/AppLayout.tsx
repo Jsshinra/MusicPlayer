@@ -20,17 +20,22 @@ import { useRadio } from "../../features/radio/hooks/useRadio";
 import { AmbientGlow } from "../../shared/components/AmbientGlow";
 import { VoiceSearchOverlay } from "../../shared/components/VoiceSearchOverlay";
 import { Sidebar } from "./Sidebar";
+import { SmartPlaylistView } from "../../features/smart-playlists/components/SmartPlaylistView";
+import type { SmartPlaylistId } from "../../features/smart-playlists/smart-playlists";
+import { DuplicatesView } from "../../features/library/components/DuplicatesView";
+import { buildSyncResponse, mergeSync, sanitizeSyncRequest } from "../../features/sync/merge-sync";
 import { useAppStore } from "../store/useAppStore";
 import { useVoiceSearch } from "../../features/voice/hooks/useVoiceSearch";
 import { playerOrchestrator } from "../../core/player/player-orchestrator";
 
-export type ActiveView = "library" | "favorites" | "recents" | "queue" | "search" | "download" | "spotify-download" | "playlist-detail" | "settings" | "radio" | "radio-downloads";
+export type ActiveView = "library" | "favorites" | "recents" | "queue" | "search" | "download" | "spotify-download" | "playlist-detail" | "smart-playlist" | "duplicates" | "settings" | "radio" | "radio-downloads";
 
 export default function AppLayout() {
   const t = useTranslation();
   const [activeView, setActiveView] = useState<ActiveView>("library");
   const mainRef = useRef<HTMLElement>(null);
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
+  const [activeSmartId, setActiveSmartId] = useState<SmartPlaylistId | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isNowPlayingOpen, setIsNowPlayingOpen] = useState(false);
   const [isMiniPlayerOpen, setIsMiniPlayerOpen] = useState(false);
@@ -138,6 +143,11 @@ export default function AppLayout() {
     setActiveView("playlist-detail");
   };
 
+  const handleSmartSelect = (id: SmartPlaylistId) => {
+    setActiveSmartId(id);
+    setActiveView("smart-playlist");
+  };
+
   const handleBackFromPlaylist = () => {
     setActivePlaylistId(null);
     setActiveView("library");
@@ -202,6 +212,20 @@ export default function AppLayout() {
       })
     }
 
+    // On startup: tracks imported before "date added" existed get it from the file's date
+    const { trackAddedAt } = useAppStore.getState()
+    const undated = libraryTracks.filter((t) => t.localPath && trackAddedAt[t.id] === undefined)
+    if (undated.length > 0) {
+      window.libraryAPI.getFileTimes(undated.map((t) => t.localPath!)).then((times) => {
+        const byId: Record<string, number> = {}
+        for (const t of undated) {
+          const ts = times[t.localPath!]
+          if (ts) byId[t.id] = ts
+        }
+        useAppStore.getState().backfillTrackAddedAt(byId)
+      }).catch(() => {})
+    }
+
     // On startup: import any files in MusicApp that aren't in the library yet.
     void scanAndImportDir()
 
@@ -216,6 +240,23 @@ export default function AppLayout() {
     return () => window.libraryAPI.removeFileDeletedListener()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // intentionally empty — run once on mount after rehydration
+
+  // WiFi sync: merge the phone's favorites / playlists / plays into the store
+  useEffect(() => window.syncAPI.onMergeRequest((payload) => {
+    const request = sanitizeSyncRequest(payload)
+    if (!request) throw new Error('Invalid sync payload')
+    const s = useAppStore.getState()
+    const next = mergeSync({
+      favoriteTrackIds: s.favoriteTrackIds,
+      favoriteUpdatedAt: s.favoriteUpdatedAt,
+      playlists: s.playlists,
+      deletedPlaylists: s.deletedPlaylists,
+      playCounts: s.playCounts,
+      lastPlayedAt: s.lastPlayedAt,
+    }, request)
+    s.applySyncState(next)
+    return buildSyncResponse(next)
+  }), [])
 
   // Media key global shortcuts forwarded from main process
   useEffect(() => {
@@ -444,6 +485,8 @@ export default function AppLayout() {
       <Sidebar
         activeView={activeView}
         onViewChange={setActiveView}
+        activeSmartId={activeSmartId}
+        onSmartSelect={handleSmartSelect}
         activePlaylistId={activePlaylistId}
         onPlaylistSelect={handlePlaylistSelect}
         onCreatePlaylist={() => setIsCreateModalOpen(true)}
@@ -476,6 +519,10 @@ export default function AppLayout() {
           {activeView === "recents" && <RecentTracksSection />}
           {activeView === "queue" && <QueueSection />}
           {activeView === "settings" && <SettingsView onMusicDirChange={handleMusicDirChange} />}
+          {activeView === "smart-playlist" && activeSmartId && (
+            <SmartPlaylistView id={activeSmartId} onToast={showToast} />
+          )}
+          {activeView === "duplicates" && <DuplicatesView onToast={showToast} />}
           {activeView === "playlist-detail" && activePlaylistId && (
             <PlaylistDetailView
               playlistId={activePlaylistId}

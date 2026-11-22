@@ -1,7 +1,9 @@
-import { ChangeEvent } from "react";
+import { ChangeEvent, useState } from "react";
 import { playerOrchestrator } from "../../../core/player/player-orchestrator";
 import { useAppStore, type RepeatMode } from "../../../app/store/useAppStore";
 import { formatMsToClock } from "../../../shared/utils/format-time";
+import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { LyricsPanel } from "../../lyrics/components/LyricsPanel";
 
 /* ── Icons ──────────────────────────────────────────────────────────────── */
 
@@ -109,6 +111,8 @@ export function NowPlayingPanel({ open, onClose }: { open: boolean; onClose: () 
   const repeatMode     = useAppStore((s) => s.repeatMode);
   const setShuffleEnabled = useAppStore((s) => s.setShuffleEnabled);
   const setRepeatMode     = useAppStore((s) => s.setRepeatMode);
+  const t = useTranslation();
+  const [showLyrics, setShowLyrics] = useState(false);
 
   const isPlaying    = playbackState === "playing";
   const hasTrack     = currentTrack !== null;
@@ -154,10 +158,23 @@ export function NowPlayingPanel({ open, onClose }: { open: boolean; onClose: () 
           <IconChevronDown />
         </button>
         <p className="text-[11px] font-medium uppercase tracking-widest text-zinc-600">Now Playing</p>
-        <div className="w-5" /> {/* spacer */}
+        <button
+          type="button"
+          onClick={() => setShowLyrics((v) => !v)}
+          aria-pressed={showLyrics}
+          className={[
+            "rounded-full border px-3 py-1 text-[11px] font-medium transition-colors",
+            showLyrics
+              ? "border-zinc-500 bg-zinc-800 text-white"
+              : "border-zinc-800 text-zinc-500 hover:border-zinc-600 hover:text-white",
+          ].join(" ")}
+        >
+          {t.lyrics}
+        </button>
       </div>
 
-      {/* Scrollable body */}
+      {/* Body: player column, plus the lyrics column when toggled on */}
+      <div className="flex flex-1 min-h-0">
       <div className="flex-1 overflow-y-auto min-h-0">
         <div className="flex flex-col items-center justify-center min-h-full px-8 py-6 gap-[clamp(1rem,2.2vh,2.5rem)]">
 
@@ -290,6 +307,13 @@ export function NowPlayingPanel({ open, onClose }: { open: boolean; onClose: () 
         </div>
 
         </div>
+      </div>
+      {showLyrics && (
+        <div className="w-[45%] min-w-[280px] max-w-2xl shrink-0 border-l border-zinc-800/60 px-8 py-6">
+          {/* Only mounted while the panel is open — no lyrics lookups in the background */}
+          {open && <LyricsPanel track={currentTrack} />}
+        </div>
+      )}
       </div>
     </div>
   );

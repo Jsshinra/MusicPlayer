@@ -1,4 +1,6 @@
 import React, { type ReactNode } from "react";
+import { findDuplicateGroups } from "../../features/library/model/find-duplicates";
+import { SMART_PLAYLIST_IDS, type SmartPlaylistId } from "../../features/smart-playlists/smart-playlists";
 import { createPortal } from "react-dom";
 import type { ActiveView } from "./AppLayout";
 import { useAppStore } from "../../app/store/useAppStore";
@@ -61,6 +63,22 @@ function IconRadio() {
   )
 }
 
+
+function IconSparkNav() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M8 1l1.6 4.4L14 7l-4.4 1.6L8 13l-1.6-4.4L2 7l4.4-1.6L8 1z" />
+    </svg>
+  );
+}
+
+function IconDuplicates() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+      <path d="M4 2h7a1 1 0 0 1 1 1v1h-1V3H4v8h1v1H4a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm3 3h6a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm0 1v7h6V6H7z" />
+    </svg>
+  );
+}
 
 function IconLogoMark() {
   return (
@@ -126,13 +144,27 @@ function NavItem({ icon, label, badge, active = false, disabled = false, onClick
 interface SidebarProps {
   activeView: ActiveView;
   onViewChange: (view: ActiveView) => void;
+  activeSmartId: SmartPlaylistId | null;
+  onSmartSelect: (id: SmartPlaylistId) => void;
   activePlaylistId: string | null;
   onPlaylistSelect: (id: string) => void;
   onCreatePlaylist: () => void;
 }
 
-export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylistSelect, onCreatePlaylist }: SidebarProps) {
+export function Sidebar({ activeView, onViewChange, activeSmartId, onSmartSelect, activePlaylistId, onPlaylistSelect, onCreatePlaylist }: SidebarProps) {
   const t = useTranslation();
+  const libraryTracks = useAppStore((s) => s.libraryTracks);
+  const dismissedDuplicateKeys = useAppStore((s) => s.dismissedDuplicateKeys);
+  // Memoized on the track list itself — a store selector would recompute on every progress tick
+  const duplicatesCount = React.useMemo(
+    () => findDuplicateGroups(libraryTracks, new Set(dismissedDuplicateKeys)).length,
+    [libraryTracks, dismissedDuplicateKeys],
+  );
+  const smartLabels: Record<SmartPlaylistId, string> = {
+    "most-played": t.smartMostPlayed,
+    "recently-added": t.smartRecentlyAdded,
+    forgotten: t.smartForgotten,
+  };
   const libraryCount = useAppStore((s) => s.libraryTracks.length);
   // Favorites of songs whose file is currently missing are kept but not counted
   const favoritesCount = useAppStore((s) => {
@@ -225,6 +257,31 @@ export function Sidebar({ activeView, onViewChange, activePlaylistId, onPlaylist
             active={activeView === "spotify-download"}
             onClick={() => onViewChange("spotify-download")}
           />
+        </div>
+
+        {/* Smart playlists — derived from play counts / dates, not stored */}
+        <div className="mt-5">
+          <p className="mb-2 px-3 text-[10px] font-medium uppercase tracking-widest text-zinc-700">
+            {t.smartPlaylists}
+          </p>
+          <div className="space-y-0.5">
+            {SMART_PLAYLIST_IDS.map((id) => (
+              <NavItem
+                key={id}
+                icon={<IconSparkNav />}
+                label={smartLabels[id]}
+                active={activeView === "smart-playlist" && activeSmartId === id}
+                onClick={() => onSmartSelect(id)}
+              />
+            ))}
+            <NavItem
+              icon={<IconDuplicates />}
+              label={t.duplicatesTitle}
+              badge={duplicatesCount > 0 ? duplicatesCount : undefined}
+              active={activeView === "duplicates"}
+              onClick={() => onViewChange("duplicates")}
+            />
+          </div>
         </div>
 
         {/* Playlists section */}
