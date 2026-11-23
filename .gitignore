@@ -73,3 +73,6 @@ tree.txt
 
 # ── Local media (user music files, not source assets) ──────────
 media/
+
+# ── Claude Code (local settings) ───────────────────────────────
+.claude/settings.local.json
