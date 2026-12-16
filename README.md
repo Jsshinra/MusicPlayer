@@ -11,14 +11,31 @@ Lumen is a local music player for Windows built with Electron, React and TypeScr
 - Mini player and Discord Rich Presence
 - Audio import through yt-dlp and FFmpeg
 
+## Project status
+
+| App | Version | State |
+|---|---|---|
+| Desktop (Windows) | 1.3.0 | Working, in active development |
+| Lumen Mobile (Android) | 0.1.0 | Working, early version, main focus now |
+
 ## Current focus: Lumen Mobile
 
-The Android app gets music from the desktop app, plays it offline with a native Media3 engine, and syncs favorites, playlists and play counts both ways. Next steps:
+The Android app gets music from the desktop app, plays it offline with a native Media3 engine, and syncs favorites, playlists and play counts both ways. I am now expanding it.
 
-- Resume transfers when the connection drops
-- Make sync more reliable (deletions and conflicts)
-- Improve the mobile player and library screens
-- Add automated tests
+## Roadmap
+
+Next:
+
+- [ ] Resume transfers when the connection drops
+- [ ] Make sync more reliable (deletions and conflicts)
+- [ ] Improve the mobile player and library screens
+- [ ] Add automated tests
+
+Still pending on mobile:
+
+- [ ] Touch-friendly track actions in the playlist detail screen (they only show on hover today)
+- [ ] In-app updater based on GitHub Releases
+- [ ] Signed release builds
 
 ## Repository layout
 
@@ -44,3 +61,7 @@ npm install
 npm run cap:sync
 npm run android:run
 ```
+
+## License
+
+[MIT](LICENSE). Third-party components keep their own licenses. In particular, the FFmpeg binary pulled in by `ffmpeg-static` is distributed under GPL-3.0-or-later.
