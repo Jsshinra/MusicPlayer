@@ -9,7 +9,7 @@ Lumen is a local music player for Windows built with Electron, React and TypeScr
 - Voice commands with Whisper running on your machine (the model is downloaded on first use)
 - Two-way Wi-Fi sync with the Android app
 - Mini player and Discord Rich Presence
-- Audio import through yt-dlp and FFmpeg
+- Audio import through yt-dlp (needs FFmpeg installed on your computer)
 
 ## Project status
 
@@ -46,9 +46,10 @@ Still pending on mobile:
 
 ## Getting started
 
-Desktop:
+Desktop (install FFmpeg first if you want audio import):
 
 ```bash
+winget install ffmpeg
 npm install
 npm run dev
 ```
@@ -66,13 +67,13 @@ npm run android:run
 
 The code in this repository is [MIT](LICENSE).
 
-### Third-party components under other licenses
+### External tools
 
-Two desktop dependencies bring binaries that are not MIT. They are not stored in this repository; `npm install` downloads them.
+Audio import relies on two tools that are not part of this repository or the installer:
 
-| Component | Pulled in by | Used for | License |
-|---|---|---|---|
-| FFmpeg | `ffmpeg-static` | Converting imported audio (bundled in the Windows installer) | GPL-3.0-or-later |
-| libvips | `sharp`, a dependency of `@xenova/transformers` | Comes with the voice command library | LGPL |
+- **FFmpeg**: you install it yourself. Its license (GPL or LGPL) depends on the build.
+- **yt-dlp**: the app downloads the official binary when it first needs it. Its source is Unlicense; the Windows executable is distributed under GPLv3+.
 
-The Android app in `mobile/` uses neither. If you are reviewing this project and either of these is a problem, please let me know.
+Playback, the library and voice commands work without them.
+
+`sharp`, a dependency of the voice library that is only used for images, is replaced by a small stub in `stubs/sharp`.

@@ -1,19 +1,23 @@
 import { app, BrowserWindow } from 'electron'
 import { spawn, execSync, ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
-import { extname, join } from 'node:path'
+import { delimiter, extname, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
-import ffmpegStatic from 'ffmpeg-static'
 import YTDlpWrap from 'yt-dlp-wrap'
 
 // ── Binary resolution ─────────────────────────────────────────────────────────
 
+// FFmpeg is not bundled: Lumen uses the one installed on the system.
+function findFfmpeg(): string | null {
+  const exe = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
+  const dirs = (process.env.PATH ?? '').split(delimiter)
+  // winget's shortcut folder, in case PATH changed after Lumen's parent process started
+  if (process.env.LOCALAPPDATA) dirs.push(join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'))
+  return dirs.filter(Boolean).map((dir) => join(dir, exe)).find((path) => existsSync(path)) ?? null
+}
+
 export function getFfmpegPath(): string {
-  if (app.isPackaged) {
-    const bundled = join(process.resourcesPath, 'bin', 'ffmpeg' + (process.platform === 'win32' ? '.exe' : ''))
-    if (existsSync(bundled)) return bundled
-  }
-  return ffmpegStatic!
+  return findFfmpeg() ?? 'ffmpeg'
 }
 
 function getYtdlpBinaryPath(): string {
@@ -133,7 +137,7 @@ export function moveIsolatedMp3s(isolatedDir: string, outputDir: string): string
 export async function checkDependencies(): Promise<{ ytdlp: boolean; ffmpeg: boolean }> {
   const [ytdlp, ffmpeg] = await Promise.all([
     ensureYtdlp(),
-    Promise.resolve(!!ffmpegStatic && existsSync(ffmpegStatic)),
+    Promise.resolve(findFfmpeg() !== null),
   ])
   return { ytdlp, ffmpeg }
 }

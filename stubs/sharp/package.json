@@ -1,0 +1,7 @@
+{
+  "name": "sharp",
+  "version": "0.32.6",
+  "description": "Empty stand-in for sharp: voice search only processes audio",
+  "main": "index.js",
+  "license": "MIT"
+}

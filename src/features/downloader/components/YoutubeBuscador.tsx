@@ -89,8 +89,8 @@ function MissingDepsBanner({
         )}
         {!ffmpeg && (
           <li className="space-y-0.5">
-            <p className="text-xs font-medium text-zinc-300"><span className="font-mono">ffmpeg</span> — bundled binary not found</p>
-            <p className="text-xs text-zinc-600">Try reinstalling the app.</p>
+            <p className="text-xs font-medium text-zinc-300"><span className="font-mono">ffmpeg</span> — not found on this computer</p>
+            <p className="text-xs text-zinc-600">Install it with "winget install ffmpeg", then restart Lumen.</p>
           </li>
         )}
       </ul>
