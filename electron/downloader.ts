@@ -1,23 +1,58 @@
 import { app, BrowserWindow } from 'electron'
 import { spawn, execSync, ChildProcess } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync, unlinkSync } from 'node:fs'
 import { delimiter, extname, join } from 'node:path'
+import { writeFile } from 'node:fs/promises'
 import { StringDecoder } from 'node:string_decoder'
+import { promisify } from 'node:util'
+import { gunzip } from 'node:zlib'
 import YTDlpWrap from 'yt-dlp-wrap'
 
 // ── Binary resolution ─────────────────────────────────────────────────────────
 
-// FFmpeg is not bundled: Lumen uses the one installed on the system.
+// FFmpeg is not bundled: Lumen uses the one installed on the system and, if
+// there is none, downloads it into userData the first time (like yt-dlp).
+// Pinned release, checked by SHA-256 before it is ever run.
+const FFMPEG_URL = 'https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-win32-x64.gz'
+const FFMPEG_SHA256 = '8883a3dffbd0a16cf4ef95206ea05283f78908dbfb118f73c83f4951dcc06d77'
+const FFMPEG_TIMEOUT_MS = 5 * 60_000
+
 function findFfmpeg(): string | null {
   const exe = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'
   const dirs = (process.env.PATH ?? '').split(delimiter)
   // winget's shortcut folder, in case PATH changed after Lumen's parent process started
   if (process.env.LOCALAPPDATA) dirs.push(join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'))
+  dirs.push(app.getPath('userData')) // the copy Lumen downloaded
   return dirs.filter(Boolean).map((dir) => join(dir, exe)).find((path) => existsSync(path)) ?? null
 }
 
 export function getFfmpegPath(): string {
   return findFfmpeg() ?? 'ffmpeg'
+}
+
+async function downloadFfmpeg(): Promise<void> {
+  const res = await fetch(FFMPEG_URL, { signal: AbortSignal.timeout(FFMPEG_TIMEOUT_MS) })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const archive = Buffer.from(await res.arrayBuffer())
+  if (createHash('sha256').update(archive).digest('hex') !== FFMPEG_SHA256) throw new Error('checksum mismatch')
+  const dest = join(app.getPath('userData'), 'ffmpeg.exe')
+  // Write aside and rename, so a half-written file is never picked up
+  await writeFile(`${dest}.part`, await promisify(gunzip)(archive))
+  renameSync(`${dest}.part`, dest)
+}
+
+let ffmpegDownload: Promise<void> | null = null
+
+/** Resolves true once FFmpeg is available (never rejects). */
+export async function ensureFfmpeg(): Promise<boolean> {
+  if (findFfmpeg()) return true
+  if (process.platform !== 'win32' || process.arch !== 'x64') return false
+  ffmpegDownload ??= downloadFfmpeg()
+    .catch((err) => console.error('[ffmpeg] download failed', err))
+    .finally(() => { ffmpegDownload = null })
+  await ffmpegDownload
+  return findFfmpeg() !== null
 }
 
 function getYtdlpBinaryPath(): string {
@@ -69,8 +104,9 @@ export function updateYtdlp(): Promise<void> {
 }
 
 /** Resolves once any in-flight self-update has finished (never rejects). */
-export function ytdlpReady(): Promise<void> {
-  return ytdlpUpdatePromise ?? Promise.resolve()
+export async function ytdlpReady(): Promise<void> {
+  // Downloads also need FFmpeg, so wait for it here too
+  await Promise.all([ytdlpUpdatePromise, ensureFfmpeg()])
 }
 
 // ── Isolated downloads (radio / mix) ──────────────────────────────────────────
@@ -137,7 +173,7 @@ export function moveIsolatedMp3s(isolatedDir: string, outputDir: string): string
 export async function checkDependencies(): Promise<{ ytdlp: boolean; ffmpeg: boolean }> {
   const [ytdlp, ffmpeg] = await Promise.all([
     ensureYtdlp(),
-    Promise.resolve(findFfmpeg() !== null),
+    ensureFfmpeg(),
   ])
   return { ytdlp, ffmpeg }
 }

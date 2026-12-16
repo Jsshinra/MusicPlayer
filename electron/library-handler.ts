@@ -5,7 +5,7 @@ import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, writeFileSync 
 import { get as httpsGet } from 'node:https'
 import { basename, extname, join, resolve } from 'node:path'
 import { parseFile } from 'music-metadata'
-import { getFfmpegPath } from './downloader'
+import { ensureFfmpeg, getFfmpegPath } from './downloader'
 
 const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'm4a', 'flac', 'aac', 'webm']
 
@@ -366,6 +366,7 @@ export async function pickAndSavePlaylistCover(): Promise<string | null> {
  * doesn't report a save that didn't happen.
  */
 export async function writeAlbumTag(filePath: string, album: string): Promise<void> {
+  await ensureFfmpeg()
   const tmpDir = join(app.getPath('userData'), 'tag-tmp')
   mkdirSync(tmpDir, { recursive: true })
   const tmpPath = join(tmpDir, `${createHash('sha1').update(filePath + Date.now()).digest('hex')}${extname(filePath)}`)

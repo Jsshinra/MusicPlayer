@@ -9,7 +9,7 @@ Lumen is a local music player for Windows built with Electron, React and TypeScr
 - Voice commands with Whisper running on your machine (the model is downloaded on first use)
 - Two-way Wi-Fi sync with the Android app
 - Mini player and Discord Rich Presence
-- Audio import through yt-dlp (needs FFmpeg installed on your computer)
+- Audio import through yt-dlp and FFmpeg (downloaded automatically on first run)
 
 ## Project status
 
@@ -46,10 +46,9 @@ Still pending on mobile:
 
 ## Getting started
 
-Desktop (install FFmpeg first if you want audio import):
+Desktop:
 
 ```bash
-winget install ffmpeg
 npm install
 npm run dev
 ```
@@ -71,7 +70,7 @@ The code in this repository is [MIT](LICENSE).
 
 Audio import relies on two tools that are not part of this repository or the installer:
 
-- **FFmpeg**: you install it yourself. Its license (GPL or LGPL) depends on the build.
+- **FFmpeg**: if you already have it installed, the app uses it. Otherwise it downloads a pinned build from [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static/releases) and verifies its checksum. That build is GPL-3.0.
 - **yt-dlp**: the app downloads the official binary when it first needs it. Its source is Unlicense; the Windows executable is distributed under GPLv3+.
 
 Playback, the library and voice commands work without them.

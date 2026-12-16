@@ -13,7 +13,7 @@ The desktop app lives at the root. The Android app (Lumen Mobile, Capacitor) liv
 - **Tailwind CSS v4**
 - **Zustand 5** for state (with `persist` middleware backed by a custom `electronStore` via IPC)
 - **music-metadata** (main process) / **music-metadata-browser** (renderer fallback) for ID3 tag reading
-- **yt-dlp-wrap** to manage the yt-dlp binary, a system-installed **FFmpeg** (not bundled) for audio conversion
+- **yt-dlp-wrap** to manage the yt-dlp binary, **FFmpeg** (not bundled) for audio conversion
 - **electron-builder** for packaging
 
 ## Project structure
@@ -150,7 +150,7 @@ Currently only `local` provider is implemented (uses `HTMLAudioElement`).
 - **App name**: Lumen, `appId: com.lumen.app`
 - **Output**: `release/` — generates both NSIS installer (`Lumen Setup 1.0.0.exe`) and portable (`Lumen 1.0.0.exe`)
 - **Icon**: `build/icon.ico` (generated from `Media/ʀᴇᴢᴇ ɪᴄᴏɴ.jpg` using jimp + to-ico), also set in BrowserWindow for dev mode
-- **ffmpeg**: not bundled (it is GPL). `downloader.ts` looks for it on PATH and in winget's Links folder.
+- **ffmpeg**: not bundled (it is GPL). `downloader.ts` uses the system one (PATH / winget Links); if there is none, `ensureFfmpeg()` downloads a pinned, checksum-verified build into userData.
 - **sharp**: replaced by the empty package in `stubs/sharp` (via `overrides`) so libvips is not shipped. Don't remove it.
 - **onnxruntime-node**: unpacked from ASAR via `asarUnpack: ["**/node_modules/onnxruntime-node/**/*"]` — DLLs can't load from inside ASAR on Windows.
 - **npmRebuild: false** — onnxruntime-node uses NAPI v3 which is ABI-stable, no rebuild needed.

@@ -13,6 +13,7 @@ import {
   startSpotifyDownload,
   startBatchUrlDownload,
   updateYtdlp,
+  ensureFfmpeg,
   ytdlpReady,
   cleanupStaleIsolatedDirs,
 } from './downloader'
@@ -535,6 +536,7 @@ app.whenReady().then(() => {
   // Leftover radio/mix temp folders from a crash, then keep yt-dlp current
   try { cleanupStaleIsolatedDirs(getMusicAppDir()) } catch { /* music dir unavailable */ }
   void updateYtdlp()
+  void ensureFfmpeg()
 
   initWhisperCache(app.getPath('userData'))
 
