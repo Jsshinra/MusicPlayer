@@ -3,6 +3,9 @@
 ## What this is
 Electron + React + TypeScript local music player, named **Lumen**. Plays MP3s and other audio files from the local filesystem. Downloads songs from YouTube via yt-dlp. No Spotify or remote streaming — only local source is implemented even though the architecture has placeholders for other sources.
 
+## Repository layout
+The desktop app lives at the root. The Android app (Lumen Mobile, Capacitor) lives in `mobile/`, with its own `package.json`: run its commands from inside that folder. Where this file says "MusicPlayer Mobile", it means `mobile/`.
+
 ## Stack
 - **Electron 41** with `contextIsolation: true`, `nodeIntegration: false`
 - **React 19** + **TypeScript 6**

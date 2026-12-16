@@ -5,6 +5,8 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'path'
 
 export default defineConfig({
+  // mobile/ is a separate app with its own dependencies
+  optimizeDeps: { entries: ['index.html'] },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
