@@ -64,4 +64,15 @@ npm run android:run
 
 ## License
 
-[MIT](LICENSE). Third-party components keep their own licenses. In particular, the FFmpeg binary pulled in by `ffmpeg-static` is distributed under GPL-3.0-or-later.
+The code in this repository is [MIT](LICENSE).
+
+### Third-party components under other licenses
+
+Two desktop dependencies bring binaries that are not MIT. They are not stored in this repository; `npm install` downloads them.
+
+| Component | Pulled in by | Used for | License |
+|---|---|---|---|
+| FFmpeg | `ffmpeg-static` | Converting imported audio (bundled in the Windows installer) | GPL-3.0-or-later |
+| libvips | `sharp`, a dependency of `@xenova/transformers` | Comes with the voice command library | LGPL |
+
+The Android app in `mobile/` uses neither. If you are reviewing this project and either of these is a problem, please let me know.
